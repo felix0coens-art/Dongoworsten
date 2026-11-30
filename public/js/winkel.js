@@ -69,7 +69,7 @@ export function fotoHtml(p, { cls = '', pos = '' } = {}) {
 
 export function productKaart(p) {
   const chips = [
-    !p.op_voorraad ? '<span class="chip sold">Uitverkocht</span>' : p.diepvries ? '<span class="chip ice">Diepgevroren</span>' : '',
+    !p.op_voorraad ? '<span class="chip sold">Uitverkocht</span>' : '',
     p.op_voorraad && p.bijna_op ? '<span class="chip bijna">Bijna op</span>' : '',
   ].join('');
   return `<article class="card${p.op_voorraad ? '' : ' is-sold'}">

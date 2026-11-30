@@ -38,7 +38,7 @@ function render(p, winkel, anderen) {
     <div class="pdp">
       ${galerij(p)}
       <div class="buy">
-        <div class="chips">${p.diepvries ? '<span class="chip ice">Diepgevroren</span>' : ''}${!p.op_voorraad ? '<span class="chip sold">Uitverkocht</span>' : p.bijna_op ? '<span class="chip bijna">Bijna op</span>' : ''}</div>
+        <div class="chips">${!p.op_voorraad ? '<span class="chip sold">Uitverkocht</span>' : p.bijna_op ? '<span class="chip bijna">Bijna op</span>' : ''}</div>
         <h1>${esc(p.naam)}</h1>
         ${p.korte_tekst ? `<p class="lead">${esc(p.korte_tekst)}</p>` : ''}
         <div class="price-row">
