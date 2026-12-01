@@ -44,7 +44,7 @@ function render(p, winkel, anderen) {
         <div class="price-row">
           <span class="price">${euro(p.prijs_cent)}</span>
           <span class="unit">${esc([p.eenheid, p.gewicht_gram ? `± ${p.gewicht_gram} g` : ''].filter(Boolean).join(' · '))}<br>
-          ${p.kiloprijs_cent ? `${euro(p.kiloprijs_cent)} per kg · ` : ''}incl. ${winkel.bedrijf?.btw_procent ?? 6} % btw</span>
+          incl. ${winkel.bedrijf?.btw_procent ?? 6} % btw</span>
         </div>
         ${allergeenBlok(p, namen)}
         ${p.op_voorraad ? `

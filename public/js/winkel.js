@@ -80,7 +80,7 @@ export function productKaart(p) {
       <h3><a class="card-link" href="/worst/${esc(p.slug)}">${esc(p.naam)}</a></h3>
       <p class="meta">${esc([p.eenheid, p.gewicht_gram ? `± ${p.gewicht_gram} g` : ''].filter(Boolean).join(' · '))}</p>
       <div class="foot">
-        <p class="price">${euro(p.prijs_cent)}${p.kiloprijs_cent ? `<small>${euro(p.kiloprijs_cent)} per kg</small>` : ''}</p>
+        <p class="price">${euro(p.prijs_cent)}</p>
         ${p.op_voorraad ? `<button class="add" type="button" data-add="${p.id}" data-naam="${esc(p.naam)}" aria-label="${esc(p.naam)} in mandje">+</button>` : ''}
       </div>
     </div>
