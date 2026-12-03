@@ -7,3 +7,12 @@
 
 /beheer/*
   Cache-Control: no-store
+
+# Scripts en opmaak: altijd even nakijken of er een nieuwere versie is (goedkoop dankzij ETag),
+# zodat een aanpassing aan de site meteen bij iedereen aankomt.
+/js/*
+  Cache-Control: no-cache
+/css/*
+  Cache-Control: no-cache
+/*.html
+  Cache-Control: no-cache
