@@ -18,6 +18,14 @@ function geheel(v, veld, fouten, { min = 0, max = 1_000_000, leegMag = false } =
   return v;
 }
 
+/** Tijdstip als ISO-tekst (UTC), of '' voor "geen". */
+function tijdstip(v, veld, fouten) {
+  if (v === undefined || v === null || v === '') return '';
+  const d = typeof v === 'string' && v.length <= 40 ? new Date(v) : null;
+  if (!d || Number.isNaN(d.getTime())) { fouten[veld] = 'Ongeldige datum of tijd.'; return ''; }
+  return d.toISOString();
+}
+
 function bool(v, veld, fouten) {
   if (typeof v !== 'boolean') { fouten[veld] = 'Moet aan of uit zijn.'; return false; }
   return v;
@@ -90,6 +98,7 @@ const INSTELLINGEN = {
       afhalen_aan: bool(w.afhalen_aan, 'afhalen_aan', f),
       afhaal_adres: tekst(w.afhaal_adres, 'afhaal_adres', f, { max: 300 }),
       afhaal_info: tekst(w.afhaal_info, 'afhaal_info', f, { max: 1000 }),
+      bestellen_vanaf: tijdstip(w.bestellen_vanaf, 'bestellen_vanaf', f),
     };
     if (!uit.leveren_aan && !uit.afhalen_aan) f.afhalen_aan = 'Zet leveren of afhalen aan, anders kan niemand bestellen.';
     if (uit.afhalen_aan && !uit.afhaal_adres) f.afhaal_adres = 'Vul het afhaaladres in.';

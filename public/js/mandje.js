@@ -1,6 +1,6 @@
 // Mandje en afrekenen. De bedragen die je hier ziet komen van de server (/api/mandje);
 // bij het betalen rekent de server alles opnieuw uit.
-import { api, winkelInfo, startPagina, mandje, esc, euro } from './winkel.js';
+import { api, winkelInfo, startPagina, mandje, esc, euro, wanneer } from './winkel.js';
 
 startPagina();
 const kassa = document.getElementById('kassa');
@@ -118,7 +118,8 @@ function render() {
           <span>Ik ga akkoord met de <a href="/voorwaarden" target="_blank" rel="noopener">algemene voorwaarden</a> en de <a href="/privacy" target="_blank" rel="noopener">privacyverklaring</a>.</span></label>
         <p class="let-op">Omdat het om bederfelijke voeding gaat, heb je geen herroepingsrecht.</p>
         ${winkel.testmodus ? '<p class="foutblok">Testmodus: je bestelling wordt geregistreerd, maar je betaalt niets en er wordt niets geleverd.</p>' : ''}
-        <button class="btn betaal" type="submit" id="betaal">${winkel.testmodus ? 'Testbestelling plaatsen' : 'Betalen'}</button>
+        ${winkel.bestellen_open ? '' : `<p class="foutblok">Bestellen kan vanaf ${esc(wanneer(winkel.levering.bestellen_vanaf))}. Je mandje blijft bewaard.</p>`}
+        <button class="btn betaal" type="submit" id="betaal" ${winkel.bestellen_open ? '' : 'disabled'}>${winkel.testmodus ? 'Testbestelling plaatsen' : 'Betalen'}</button>
         ${winkel.testmodus ? '' : '<p class="let-op">Je betaalt veilig via Mollie, met Bancontact of kaart.</p>'}
       </div>
     </aside>

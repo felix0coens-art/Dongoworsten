@@ -8,6 +8,8 @@ let vuil = false; // onbewaarde wijzigingen
 // ---------- hulp ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const euro = (cent) => (cent == null ? '' : '€ ' + (cent / 100).toFixed(2).replace('.', ','));
+// ISO-tijdstip -> waarde voor <input type="datetime-local"> in de tijd van de browser.
+const lokaal = (iso) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 const centNaarVeld = (cent) => (cent == null ? '' : (cent / 100).toFixed(2).replace('.', ','));
 function veldNaarCent(v) {
   v = String(v).trim().replace(/\s/g, '').replace('€', '');
@@ -320,6 +322,9 @@ async function toonInstelling(sleutel) {
           ${schakel('afhalen_aan', w.afhalen_aan, 'Afhalen aanbieden (gratis)')}
           ${veld('afhaal_adres', 'Afhaaladres', tekstInvoer('afhaal_adres', w.afhaal_adres))}
           ${veld('afhaal_info', 'Wanneer kan men afhalen?', tekstVak('afhaal_info', w.afhaal_info, 'placeholder="Bv. op zaterdag tussen 10 en 12 uur, na afspraak."'))}
+        </fieldset>
+        <fieldset><legend>Wanneer kan er besteld worden?</legend>
+          ${veld('bestellen_vanaf', 'Bestellen kan pas vanaf', `<input type="datetime-local" id="v-vanaf" name="vanaf" value="${w.bestellen_vanaf ? esc(lokaal(w.bestellen_vanaf)) : ''}">`, 'Leeg laten = bestellen kan altijd. Tot dit moment toont de site bovenaan wanneer bestellen kan, en is bestellen uitgeschakeld.')}
         </fieldset>`,
       lees(f) {
         const uit = { leveren_aan: f.leveren_aan.checked, afhalen_aan: f.afhalen_aan.checked, leveren_info: f.leveren_info.value, afhaal_adres: f.afhaal_adres.value, afhaal_info: f.afhaal_info.value };
@@ -329,6 +334,8 @@ async function toonInstelling(sleutel) {
         uit.minimum_cent = veldNaarCent(f.minimum.value) ?? 0;
         for (const k of ['leverkost_cent', 'gratis_vanaf_cent', 'minimum_cent']) if (Number.isNaN(uit[k])) fouten[k] = 'Vul een bedrag in, bv. 6,50.';
         uit.postcodes = f.postcodes.value.split(/[\s,;]+/).filter(Boolean);
+        // Het veld toont Belgische tijd; de browser zet het om naar een vast tijdstip.
+        uit.bestellen_vanaf = f.vanaf.value ? new Date(f.vanaf.value).toISOString() : '';
         return { uit, fouten };
       },
     },

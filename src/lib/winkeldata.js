@@ -14,3 +14,9 @@ export async function productenVoorMandje(db, ids) {
 export async function leveringInstelling(db) {
   return (await leesInstellingen(db, ['levering'])).levering;
 }
+
+/** Bestellen is open als er geen starttijdstip is, of als dat voorbij is. */
+export function bestellenOpen(levering, nu = Date.now()) {
+  const vanaf = levering?.bestellen_vanaf ? Date.parse(levering.bestellen_vanaf) : NaN;
+  return Number.isNaN(vanaf) || nu >= vanaf;
+}

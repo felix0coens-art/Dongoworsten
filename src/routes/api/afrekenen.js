@@ -1,7 +1,7 @@
 // Bestelling aanmaken en doorsturen naar Mollie. Het totaal wordt hier berekend, nooit in de browser.
 import { json, fout, leesJson, veilig, Ongeldig } from '../../lib/http.js';
 import { leesMandje, rekenMandje, controleerKlant, bestelnummer } from '../../lib/bestelling.js';
-import { productenVoorMandje, leveringInstelling } from '../../lib/winkeldata.js';
+import { productenVoorMandje, leveringInstelling, bestellenOpen } from '../../lib/winkeldata.js';
 import { maakBetaling } from '../../lib/mollie.js';
 import { testmodus, verlaagVoorraad } from '../../lib/betaling.js';
 import { verstuurBestelmails } from '../../lib/mail.js';
@@ -19,13 +19,16 @@ export const onRequestPost = ({ request, env }) =>
     const origin = request.headers.get('origin');
     if (origin && origin !== eigen.origin) return fout(403, 'Verzoek geweigerd.');
 
+    const levering = await leveringInstelling(env.DB);
+    if (!bestellenOpen(levering)) return fout(403, 'Bestellen is nog niet mogelijk. Kijk bovenaan de site vanaf wanneer het kan.');
+
     const body = await leesJson(request, 20_000);
     const regels = leesMandje(body.regels);
     if (!['leveren', 'afhalen'].includes(body.levering)) throw new Ongeldig({ levering: 'Kies leveren of afhalen.' });
     const klant = controleerKlant(body.klant, body.levering);
 
     const producten = await productenVoorMandje(env.DB, regels.map((r) => r.id));
-    const r = rekenMandje({ regels, producten, levering: body.levering, postcode: klant.postcode || null, instelling: await leveringInstelling(env.DB) });
+    const r = rekenMandje({ regels, producten, levering: body.levering, postcode: klant.postcode || null, instelling: levering });
     if (Object.keys(r.problemen).length) return json({ fout: 'Je mandje is intussen veranderd. Kijk het even na.', problemen: r.problemen, mandje: r }, 409);
     const test = testmodus(env);
     if (!test && !env.MOLLIE_API_KEY) return fout(503, 'Online betalen is nog niet ingesteld. Probeer het later opnieuw.');

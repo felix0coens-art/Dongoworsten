@@ -47,3 +47,12 @@ test('levering: postcodes en afhalen', () => {
 test('onbekende instelling wordt geweigerd', () => {
   assert.throws(() => controleerInstelling('geheim', {}), Ongeldig);
 });
+
+import { bestellenOpen } from '../src/lib/winkeldata.js';
+test('bestellen open vanaf een tijdstip', () => {
+  const vanaf = '2026-12-06T13:00:00.000Z'; // zondag 6 december 14 uur Belgische tijd
+  assert.equal(bestellenOpen({ bestellen_vanaf: vanaf }, Date.parse('2026-12-06T12:59:59Z')), false);
+  assert.equal(bestellenOpen({ bestellen_vanaf: vanaf }, Date.parse('2026-12-06T13:00:00Z')), true);
+  assert.equal(bestellenOpen({ bestellen_vanaf: '' }), true);
+  assert.equal(bestellenOpen({}), true);
+});

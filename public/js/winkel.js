@@ -104,6 +104,14 @@ export function tekstNaarHtml(t, { titel = 'h2' } = {}) {
   return html;
 }
 
+/** "zondag 6 december om 14 uur" (Belgische tijd). */
+export function wanneer(iso) {
+  const d = new Date(iso);
+  const dag = new Intl.DateTimeFormat('nl-BE', { timeZone: 'Europe/Brussels', weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+  const [u, m] = new Intl.DateTimeFormat('nl-BE', { timeZone: 'Europe/Brussels', hour: 'numeric', minute: '2-digit', hour12: false }).format(d).split(':');
+  return `${dag} om ${Number(u)} uur${m && m !== '00' ? ` ${m}` : ''}`;
+}
+
 // ---------- melding ----------
 let toastTimer;
 export function melding(html) {
@@ -142,5 +150,10 @@ export async function startPagina() {
       ].filter(Boolean).join('');
     }
     document.querySelectorAll('[data-btw]').forEach((el) => { el.textContent = `${bedrijf?.btw_procent ?? 6} %`; });
+    const info = await winkelInfo();
+    if (!info.bestellen_open && info.levering?.bestellen_vanaf) {
+      document.querySelector('.site-head')?.insertAdjacentHTML('afterend',
+        `<div class="aankondiging"><div class="wrap">Bestellen kan vanaf ${esc(wanneer(info.levering.bestellen_vanaf))}. Bekijk alvast de worsten!</div></div>`);
+    }
   } catch { /* voet blijft zonder gegevens */ }
 }

@@ -312,3 +312,7 @@ img { max-width: 100%; display: block; }
   .velden2 { grid-template-columns: 1fr; }
   .blok { padding: 16px; }
 }
+
+/* aankondiging bovenaan (bv. wanneer bestellen opengaat) */
+.aankondiging { background: var(--pink); border-bottom: var(--line); font-weight: 700; text-align: center; }
+.aankondiging .wrap { padding-block: 10px; }
