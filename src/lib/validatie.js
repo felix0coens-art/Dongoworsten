@@ -85,6 +85,13 @@ function postcodes(v, f) {
   return lijst;
 }
 
+/** Aantallen (in pakken) voor de snelkeuze-knoppen: 1 tot 6 verschillende getallen van 1 tot 50, oplopend. */
+function snelPakken(v, fouten) {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.length > 6 || v.some((n) => !Number.isInteger(n) || n < 1 || n > 50)) { fouten.snelkeuze_pakken = 'Maximaal 6 aantallen, elk tussen 1 en 50.'; return []; }
+  return [...new Set(v)].sort((a, b) => a - b);
+}
+
 /** Leverrondes: oplopende laatste besteldagen; alleen de laatste ronde mag zonder einddatum. */
 function rondes(v, fouten) {
   if (v === undefined || v === null) return [];
@@ -121,7 +128,10 @@ const INSTELLINGEN = {
       afhaal_info: tekst(w.afhaal_info, 'afhaal_info', f, { max: 1000 }),
       bestellen_vanaf: tijdstip(w.bestellen_vanaf, 'bestellen_vanaf', f),
       rondes: rondes(w.rondes, f),
+      snelkeuze_pakken: snelPakken(w.snelkeuze_pakken, f),
+      snelkeuze_standaard: w.snelkeuze_standaard === undefined || w.snelkeuze_standaard === null ? null : geheel(w.snelkeuze_standaard, 'snelkeuze_standaard', f, { min: 1, max: 50 }),
     };
+    if (uit.snelkeuze_standaard !== null && uit.snelkeuze_pakken.length && !uit.snelkeuze_pakken.includes(uit.snelkeuze_standaard)) f.snelkeuze_standaard = 'Kies een aantal uit de lijst hierboven.';
     if (!uit.leveren_aan && !uit.afhalen_aan) f.afhalen_aan = 'Zet leveren of afhalen aan, anders kan niemand bestellen.';
     if (uit.afhalen_aan && !uit.afhaal_adres) f.afhaal_adres = 'Vul het afhaaladres in.';
     if (Object.keys(f).length) throw new Ongeldig(f);

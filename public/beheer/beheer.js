@@ -341,6 +341,13 @@ async function toonInstelling(sleutel) {
           ${veld('afhaal_adres', 'Afhaaladres', tekstInvoer('afhaal_adres', w.afhaal_adres))}
           ${veld('afhaal_info', 'Wanneer kan men afhalen?', tekstVak('afhaal_info', w.afhaal_info, 'placeholder="Bv. op zaterdag tussen 10 en 12 uur, na afspraak."'))}
         </fieldset>
+        <fieldset><legend>Snelkeuze aantallen</legend>
+          <p class="hulp">De knoppen bij elke worst om met één tik meer pakken te bestellen. Een pak van 2 met "1, 2, 3, 5" toont als 2 · 4 · 6 · 10 worsten.</p>
+          <div class="rij2">
+            ${veld('snelkeuze_pakken', 'Aantallen (in pakken)', tekstInvoer('snelkeuze_pakken', (w.snelkeuze_pakken?.length ? w.snelkeuze_pakken : [1, 2, 3, 5]).join(', ')), 'Gescheiden door komma\'s, maximaal 6.')}
+            ${veld('snelkeuze_standaard', 'Standaard gekozen (in pakken)', `<input type="number" min="1" max="50" id="v-snel-standaard" name="snel_standaard" value="${w.snelkeuze_standaard ?? 2}">`, 'Dit aantal staat al aangeduid als iemand de site opent.')}
+          </div>
+        </fieldset>
         <fieldset id="rondes-blok"><legend>Leverrondes</legend>
           <p class="hulp">Tot wanneer moet men bestellen, en wanneer wordt er dan geleverd of afgehaald? De site toont dit bovenaan, bij levering en in het mandje; het staat ook in de bevestigingsmail. Een ronde verdwijnt vanzelf van de site na de laatste besteldag. Laat bij de laatste ronde de datum leeg als ze geen einde heeft.</p>
           <div class="veld" data-veld="rondes">
@@ -361,6 +368,10 @@ async function toonInstelling(sleutel) {
         uit.postcodes = f.postcodes.value.split(/[\s,;]+/).filter(Boolean);
         // Het veld toont Belgische tijd; de browser zet het om naar een vast tijdstip.
         uit.bestellen_vanaf = f.vanaf.value ? new Date(f.vanaf.value).toISOString() : '';
+        uit.snelkeuze_pakken = f.snelkeuze_pakken.value.split(/[\s,;]+/).filter(Boolean).map(Number);
+        if (uit.snelkeuze_pakken.some((n) => !Number.isInteger(n) || n < 1 || n > 50)) fouten.snelkeuze_pakken = 'Alleen hele getallen van 1 tot 50.';
+        uit.snelkeuze_standaard = veldNaarGeheel(f.snel_standaard.value);
+        if (uit.snelkeuze_standaard !== null && Number.isNaN(uit.snelkeuze_standaard)) fouten.snelkeuze_standaard = 'Vul een getal in.';
         uit.rondes = [...document.querySelectorAll('#rondes .ronde')]
           .map((r) => ({ tot: r.querySelector('[data-r=tot]').value, leveren: r.querySelector('[data-r=leveren]').value.trim(), afhalen: r.querySelector('[data-r=afhalen]').value.trim() }))
           .filter((r) => r.tot || r.leveren || r.afhalen);

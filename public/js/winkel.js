@@ -69,7 +69,23 @@ export function fotoHtml(p, { cls = '', pos = '' } = {}) {
   return `<div class="photo has-img ${cls}"><img src="${esc(f.url)}" alt="${esc(f.alt || p.naam)}" loading="lazy" ${pos ? `style="object-position:${esc(pos)}"` : ''}></div>`;
 }
 
-export function productKaart(p) {
+// ---------- snelkeuze: grotere aantallen met één tik ----------
+/** De aantallen (in pakken) die als knop verschijnen, en welke standaard gekozen is (uit het beheer). */
+export function snelkeuze(levering) {
+  const pakken = Array.isArray(levering?.snelkeuze_pakken) && levering.snelkeuze_pakken.length ? levering.snelkeuze_pakken : [1, 2, 3, 5];
+  const standaard = pakken.includes(levering?.snelkeuze_standaard) ? levering.snelkeuze_standaard : pakken[Math.min(1, pakken.length - 1)];
+  return { pakken, standaard };
+}
+/** Hoeveel worsten in één pak ("pak van 2" → 2), of null als dat niet in de eenheid staat. */
+export const stuksPerPak = (eenheid) => { const m = String(eenheid || '').match(/(\d+)/); return m ? Number(m[1]) : null; };
+/** "4 worsten" (2 pakken van 2), of "2 pakken" als de eenheid geen aantal noemt. */
+export function aantalTekst(pakken, eenheid, { kort = false } = {}) {
+  const per = stuksPerPak(eenheid);
+  if (per) return kort ? String(pakken * per) : `${pakken * per} worsten`;
+  return kort ? `${pakken}×` : `${pakken} ${pakken === 1 ? 'pak' : 'pakken'}`;
+}
+
+export function productKaart(p, keuze = snelkeuze()) {
   const chips = [
     !p.op_voorraad ? '<span class="chip sold">Uitverkocht</span>' : '',
     p.op_voorraad && p.bijna_op ? '<span class="chip bijna">Bijna op</span>' : '',
@@ -83,10 +99,22 @@ export function productKaart(p) {
       <p class="meta">${esc([p.eenheid, p.gewicht_gram ? `± ${p.gewicht_gram} g` : ''].filter(Boolean).join(' · '))}</p>
       <div class="foot">
         <p class="price">${euro(p.prijs_cent)}</p>
-        ${p.op_voorraad ? `<button class="add" type="button" data-add="${p.id}" data-naam="${esc(p.naam)}" aria-label="${esc(p.naam)} in mandje">+</button>` : ''}
       </div>
+      ${p.op_voorraad ? snelKnoppen(p, keuze) : ''}
     </div>
   </article>`;
+}
+
+/** Aantal-knoppen + "In mandje" met de prijs. Werkt via de klik-afhandeling in startPagina. */
+function snelKnoppen(p, { pakken, standaard }) {
+  const per = stuksPerPak(p.eenheid);
+  return `<div class="snel" data-snel>
+    <p class="snel-label">${per ? 'Aantal worsten' : 'Aantal pakken'}</p>
+    <div class="snel-keuzes" role="group" aria-label="Aantal ${esc(p.naam)}">
+      ${pakken.map((n) => `<button type="button" class="snel-keuze" data-pakken="${n}" aria-pressed="${n === standaard}" aria-label="${esc(aantalTekst(n, p.eenheid))}">${esc(aantalTekst(n, p.eenheid, { kort: true }))}</button>`).join('')}
+    </div>
+    <button class="btn snel-in" type="button" data-add="${p.id}" data-aantal="${standaard}" data-prijs="${p.prijs_cent}" data-eenheid="${esc(p.eenheid || '')}" data-naam="${esc(p.naam)}"><span>In mandje</span> <span class="bedrag">${euro(p.prijs_cent * standaard)}</span></button>
+  </div>`;
 }
 
 /** Tekst uit het beheer. Per regel: "# " of "## " = titel, "- " = opsomming, andere regels = alinea.
@@ -131,11 +159,22 @@ export async function startPagina() {
   document.getElementById('cart-btn')?.classList.remove('bump');
 
   document.addEventListener('click', (e) => {
+    // Aantal kiezen: knop oplichten en de prijs op "In mandje" aanpassen.
+    const k = e.target.closest('[data-snel] .snel-keuze');
+    if (k) {
+      const blok = k.closest('[data-snel]');
+      blok.querySelectorAll('.snel-keuze').forEach((x) => x.setAttribute('aria-pressed', String(x === k)));
+      const knop = blok.querySelector('[data-add]');
+      knop.dataset.aantal = k.dataset.pakken;
+      knop.querySelector('.bedrag').textContent = euro(Number(knop.dataset.prijs) * Number(k.dataset.pakken));
+      return;
+    }
     const b = e.target.closest('[data-add]');
     if (!b) return;
     e.preventDefault();
-    mandje.voegToe(Number(b.dataset.add), 1);
-    melding(`${esc(b.dataset.naam)} zit in je mandje. <a href="/mandje">Naar mandje</a>`);
+    const n = Math.max(1, Number(b.dataset.aantal) || 1);
+    mandje.voegToe(Number(b.dataset.add), n);
+    melding(`${esc(n > 1 ? `${aantalTekst(n, b.dataset.eenheid)} ${b.dataset.naam}` : b.dataset.naam)} in je mandje. <a href="/mandje">Naar mandje</a>`);
   });
 
   try {

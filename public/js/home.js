@@ -1,6 +1,6 @@
 // Startpagina: teksten, producten en levering uit het beheer.
-import { api, winkelInfo, startPagina, productKaart, esc, euro } from './winkel.js';
-import { komendeRondes, bestelPeriode, rondeDelen } from './rondes.js';
+import { api, winkelInfo, startPagina, productKaart, snelkeuze, esc, euro } from './winkel.js';
+import { komendeRondes, bestelPeriode, wanneerVoorWijze } from './rondes.js';
 
 startPagina();
 
@@ -27,27 +27,27 @@ function verhaalHtml(tekst) {
   return html;
 }
 
-// Twee gelijke kaarten (aan huis / afhalen), elk met dezelfde opbouw: soort, prijs, uitleg, details.
+// Twee gelijke kaarten (aan huis / afhalen), elk met dezelfde opbouw: soort, prijs, wanneer, uitleg.
+// "Wanneer" komt uit de leverrondes: per ronde de besteldatum en het moment voor die leverwijze.
+function wanneerLijst(rondes, wijze) {
+  const rijen = komendeRondes(rondes)
+    .map((r) => ({ r, moment: wanneerVoorWijze(r, wijze) }))
+    .filter((x) => x.moment);
+  if (!rijen.length) return '';
+  return `<div class="wanneer-lijst"><p class="wanneer-kop">${wijze === 'afhalen' ? 'Wanneer afhalen?' : 'Wanneer geleverd?'}</p><ul>
+    ${rijen.map(({ r, moment }, i) => `<li class="${i === 0 ? 'nu' : ''}"><span class="periode">${esc(bestelPeriode(rondes, r) || 'Bestel nu')}</span><span class="moment">${esc(moment)}</span></li>`).join('')}
+  </ul></div>`;
+}
+
 function leveringHtml(l) {
   const kaarten = [];
   const rondes = l.rondes || [];
-  const komend = komendeRondes(rondes);
-  if (komend.length) {
-    kaarten.push(`<div class="lever-optie lever-rondes">
-      <h3>Wanneer krijg je je worsten?</h3>
-      <ul>${komend.map((r, i) => {
-        const delen = rondeDelen(r, l);
-        if (!delen.length) return '';
-        return `<li class="${i === 0 ? 'nu' : ''}"><span class="periode">${esc(bestelPeriode(rondes, r) || 'Bestel nu')}</span>
-          <span class="momenten">${delen.map(([k, v]) => `<span><b>${esc(k)}</b> ${esc(v)}</span>`).join('')}</span></li>`;
-      }).join('')}</ul>
-    </div>`);
-  }
   if (l.leveren_aan) {
     const gratisVanaf = l.gratis_vanaf_cent !== null && l.leverkost_cent;
     kaarten.push(`<div class="lever-optie">
       <h3>Geleverd aan huis</h3>
       <p class="prijs"><span class="big">${l.leverkost_cent ? euro(l.leverkost_cent) : 'Gratis'}</span>${gratisVanaf ? `<span class="label">gratis vanaf ${euro(l.gratis_vanaf_cent)}</span>` : ''}</p>
+      ${wanneerLijst(rondes, 'leveren')}
       <p>${esc(l.leveren_info || 'We leveren diepgevroren aan huis.')}</p>
       ${l.postcodes.length ? `<p class="meta">We leveren in: ${esc(l.postcodes.join(', '))}.</p>` : ''}
       ${l.minimum_cent ? `<p class="meta">Minimaal bestelbedrag: ${euro(l.minimum_cent)}.</p>` : ''}
@@ -57,7 +57,8 @@ function leveringHtml(l) {
     kaarten.push(`<div class="lever-optie afhalen">
       <h3>Afhalen</h3>
       <p class="prijs"><span class="big">Gratis</span></p>
-      <p class="adres">${esc(l.afhaal_adres)}</p>
+      ${wanneerLijst(rondes, 'afhalen')}
+      <p><span class="adres">Waar:</span> ${esc(l.afhaal_adres)}</p>
       ${l.afhaal_info ? `<p>${esc(l.afhaal_info)}</p>` : ''}
     </div>`);
   }
@@ -88,10 +89,12 @@ function strookHtml(l) {
   } catch { /* standaardteksten blijven staan */ }
 
   const grid = document.getElementById('product-grid');
+  let keuze = snelkeuze();
+  try { keuze = snelkeuze((await winkelInfo()).levering); } catch { /* standaard */ }
   try {
     const { producten } = await api('/api/producten');
     grid.innerHTML = producten.length
-      ? producten.map(productKaart).join('')
+      ? producten.map((p) => productKaart(p, keuze)).join('')
       : '<div class="leeg-blok" style="grid-column:1/-1"><h2>De vriezer wordt gevuld</h2><p>Er liggen nog geen worsten klaar. Kom snel terug.</p></div>';
   } catch (e) {
     grid.innerHTML = `<p class="foutblok" style="grid-column:1/-1">${esc(e.bericht || 'De worsten konden niet geladen worden.')} Herlaad de pagina.</p>`;

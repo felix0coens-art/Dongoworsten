@@ -1,6 +1,6 @@
 // Mandje en afrekenen. De bedragen die je hier ziet komen van de server (/api/mandje);
 // bij het betalen rekent de server alles opnieuw uit.
-import { api, winkelInfo, startPagina, mandje, esc, euro, wanneer } from './winkel.js';
+import { api, winkelInfo, startPagina, mandje, esc, euro, wanneer, aantalTekst } from './winkel.js';
 import { huidigeRonde, wanneerVoorWijze, datumTekst } from './rondes.js';
 
 startPagina();
@@ -27,7 +27,7 @@ function regelHtml(r, probleem) {
     <span class="duim" style="${foto ? `background-image:url('${esc(foto)}')` : ''}"></span>
     <div>
       <h3>${p ? `<a href="/worst/${esc(p.slug)}">${esc(r.naam)}</a>` : esc(r.naam)}</h3>
-      <p class="meta">${esc(r.eenheid)} · ${euro(r.prijs_cent)} per stuk</p>
+      <p class="meta">${esc(aantalTekst(r.aantal, r.eenheid))} · ${euro(r.prijs_cent)} per ${esc((r.eenheid || 'stuk').toLowerCase())}</p>
       ${probleem ? `<p class="probleem">${esc(probleem)}</p>` : ''}
     </div>
     <div class="rechts">
@@ -36,10 +36,21 @@ function regelHtml(r, probleem) {
         <input type="number" inputmode="numeric" min="1" max="50" value="${r.aantal}" data-aantal="${r.id}" aria-label="Aantal ${esc(r.naam)}">
         <button type="button" data-plus="${r.id}" aria-label="Eén meer">+</button>
       </div>
+      <div class="meer">${[2, 5].map((n) => `<button type="button" data-meer="${r.id}" data-n="${n}">+ ${esc(aantalTekst(n, r.eenheid))}</button>`).join('')}</div>
       <strong class="price" style="font-size:20px">${euro(r.totaal_cent)}</strong>
       <button type="button" class="weg" data-weg="${r.id}">Verwijderen</button>
     </div>
   </li>`;
+}
+
+/** "Nog € 12,50 tot gratis levering" + een knop die genoeg pakken bijlegt (van de worst die je het meest neemt). */
+function nogGratisHtml() {
+  const rest = berekening.gratis_vanaf_cent - berekening.subtotaal_cent;
+  const r = [...berekening.regels].sort((a, b) => b.aantal - a.aantal)[0];
+  const n = r ? Math.ceil(rest / r.prijs_cent) : 0;
+  const knop = r && n >= 1 && n <= 5 && r.aantal + n <= 50
+    ? `<button type="button" class="btn klein" data-meer="${r.id}" data-n="${n}">+ ${esc(aantalTekst(n, r.eenheid))} ${esc(r.naam)} (${euro(n * r.prijs_cent)})</button>` : '';
+  return `<div class="nog-gratis"><p>Nog <strong>${euro(rest)}</strong> en de levering is gratis.</p>${knop}</div>`;
 }
 
 function veld(naam, label, invoer, hulp = '') {
@@ -114,7 +125,7 @@ function render() {
           <div class="klein"><span>Inclusief ${winkel.bedrijf?.btw_procent ?? 6} % btw</span></div>
         </div>
         ${wijze === 'leveren' && berekening.leverkost_cent && berekening.gratis_vanaf_cent !== null
-          ? `<p class="nog-gratis">Nog ${euro(berekening.gratis_vanaf_cent - berekening.subtotaal_cent)} en de levering is gratis.</p>` : ''}
+          ? nogGratisHtml() : ''}
         ${berekening.problemen.minimum ? `<p class="foutblok">${esc(berekening.problemen.minimum)}</p>` : ''}
         <label class="vink" data-veld="akkoord"><input type="checkbox" name="akkoord" id="v-akkoord" ${c.akkoord ? 'checked' : ''}>
           <span>Ik ga akkoord met de <a href="/voorwaarden" target="_blank" rel="noopener">algemene voorwaarden</a> en de <a href="/privacy" target="_blank" rel="noopener">privacyverklaring</a>.</span></label>
@@ -184,12 +195,13 @@ kassa.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const m = mandje.lees();
-  const id = Number(b.dataset.min || b.dataset.plus || b.dataset.weg);
+  const id = Number(b.dataset.min || b.dataset.plus || b.dataset.weg || b.dataset.meer);
   if (!id) return;
   const r = m.find((x) => x.id === id);
   if (b.dataset.weg) mandje.zet(id, 0);
   else if (b.dataset.min && r) mandje.zet(id, Math.max(1, r.aantal - 1));
   else if (b.dataset.plus && r) mandje.zet(id, r.aantal + 1);
+  else if (b.dataset.meer) mandje.voegToe(id, Number(b.dataset.n) || 1);
   herreken({ direct: true });
 });
 
