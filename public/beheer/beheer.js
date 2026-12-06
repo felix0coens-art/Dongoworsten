@@ -1,6 +1,8 @@
 // Beheer van Dongo Worsten: producten, foto's, levering, teksten, onderneming en bestellingen.
 // Alle controles gebeuren ook op de server; wat hier gebeurt is gemak voor de gebruiker.
 
+import { dagBelgie, datumTekst, rondeVanaf } from '/js/rondes.js';
+
 const app = document.getElementById('app');
 let ALLERGENEN = [];
 let vuil = false; // onbewaarde wijzigingen
@@ -579,17 +581,79 @@ async function startVideoBlok() {
 
 // =========================== BESTELLINGEN ===========================
 const STATUS_NAAM = { '': 'Alle', betaald: 'Te verwerken', klaargezet: 'Klaargezet', geleverd: 'Geleverd', open: 'Niet betaald', geannuleerd: 'Geannuleerd', mislukt: 'Mislukt' };
+// ---- Totalen: per leverronde (op basis van de besteldag) of alles samen ----
+function rondeNaam(rondes, r) {
+  if (r.tot) {
+    const vanaf = rondeVanaf(rondes, r);
+    return `${vanaf ? `${datumTekst(vanaf)} – ` : 'Tot '}${datumTekst(r.tot)}`;
+  }
+  const vanaf = rondeVanaf(rondes, r);
+  return vanaf ? `Vanaf ${datumTekst(vanaf)}` : 'Alle bestellingen';
+}
+function rondeVan(rondes, b) {
+  const dag = dagBelgie(new Date(`${b.aangemaakt.replace(' ', 'T')}Z`));
+  return rondes.findIndex((r) => !r.tot || dag <= r.tot);
+}
+function totalenHtml(lijst) {
+  const echt = lijst.filter((b) => b.mollie_status !== 'test');
+  const test = lijst.length - echt.length;
+  const som = (f) => echt.reduce((t, b) => t + f(b), 0);
+  const omzet = som((b) => b.totaal_cent);
+  const per = new Map();
+  for (const b of echt) for (const r of b.regels) {
+    const k = r.product_id ?? r.naam;
+    const x = per.get(k) || { naam: r.naam, eenheid: r.eenheid, pakken: 0, nog: 0, cent: 0 };
+    x.pakken += r.aantal; x.cent += r.aantal * r.prijs_cent;
+    if (b.status === 'betaald') x.nog += r.aantal;
+    per.set(k, x);
+  }
+  const rijen = [...per.values()].sort((a, b) => b.pakken - a.pakken);
+  const totPakken = rijen.reduce((t, x) => t + x.pakken, 0);
+  const totNog = rijen.reduce((t, x) => t + x.nog, 0);
+  const leveren = echt.filter((b) => b.levering === 'leveren').length;
+  return `<div class="cijfers">
+      <div><span>Bestellingen</span><strong>${echt.length}</strong><small>${leveren} leveren · ${echt.length - leveren} afhalen</small></div>
+      <div><span>Omzet</span><strong>${euro(omzet)}</strong><small>waarvan ${euro(som((b) => b.leverkost_cent))} leverkosten</small></div>
+      <div><span>Pakken</span><strong>${totPakken}</strong><small>${totNog} nog te verwerken</small></div>
+      <div><span>Gemiddeld</span><strong>${echt.length ? euro(Math.round(omzet / echt.length)) : '–'}</strong><small>per bestelling</small></div>
+    </div>
+    ${rijen.length ? `<div class="tabel"><table>
+      <thead><tr><th>Worst</th><th class="getal">Pakken</th><th class="getal">Nog te verwerken</th><th class="getal">Omzet</th></tr></thead>
+      <tbody>${rijen.map((x) => `<tr><td>${esc(x.naam)}${x.eenheid ? ` <small class="zacht">(${esc(x.eenheid.toLowerCase())})</small>` : ''}</td><td class="getal">${x.pakken}</td><td class="getal">${x.nog}</td><td class="getal">${euro(x.cent)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><th>Totaal</th><th class="getal">${totPakken}</th><th class="getal">${totNog}</th><th class="getal">${euro(som((b) => b.subtotaal_cent))}</th></tr></tfoot>
+    </table></div>` : ''}
+    <p class="zacht">Telt betaalde, klaargezette en geleverde bestellingen. "Nog te verwerken" = betaald maar nog niet klaargezet. Omzet per worst is zonder leverkosten.${test ? ` ${test} testbestelling${test > 1 ? 'en' : ''} niet meegeteld.` : ''}</p>`;
+}
+let gekozenRonde = null;
+async function totalenBlok(doel) {
+  const [{ bestellingen }, { instellingen }] = await Promise.all([api('/api/beheer/overzicht'), api('/api/beheer/instellingen')]);
+  const rondes = Array.isArray(instellingen.levering?.rondes) ? instellingen.levering.rondes : [];
+  const vandaag = dagBelgie();
+  if (gekozenRonde === null) gekozenRonde = rondes.length ? Math.max(0, rondes.findIndex((r) => !r.tot || r.tot >= vandaag)) : -1;
+  const teken = () => {
+    const lijst = gekozenRonde < 0 ? bestellingen : bestellingen.filter((b) => rondeVan(rondes, b) === gekozenRonde);
+    doel.innerHTML = `<h2>Totalen</h2>
+      ${rondes.length ? `<div class="filters" data-rondes>${rondes.map((r, i) => `<button type="button" data-ronde="${i}" aria-pressed="${i === gekozenRonde}">${esc(rondeNaam(rondes, r))}</button>`).join('')}<button type="button" data-ronde="-1" aria-pressed="${gekozenRonde < 0}">Alles</button></div>` : ''}
+      ${totalenHtml(lijst)}`;
+  };
+  teken();
+  doel.addEventListener('click', (e) => { const k = e.target.closest('[data-ronde]'); if (k) { gekozenRonde = Number(k.dataset.ronde); teken(); } });
+}
+
 async function toonBestellingen(status = 'betaald') {
   const { bestellingen } = await api(`/api/beheer/bestellingen${status ? `?status=${status}` : ''}`);
   app.innerHTML = `
     <div class="kop"><h1>Bestellingen</h1></div>
-    <div class="filters">${Object.entries(STATUS_NAAM).map(([k, n]) => `<button type="button" data-status="${k}" aria-pressed="${k === status}">${n}</button>`).join('')}</div>
+    <section class="totalen" id="totalen"><p class="laden">Totalen laden…</p></section>
+    <h2>Lijst</h2>
+    <div class="filters" data-status-filters>${Object.entries(STATUS_NAAM).map(([k, n]) => `<button type="button" data-status="${k}" aria-pressed="${k === status}">${n}</button>`).join('')}</div>
     ${bestellingen.length ? `<div class="tabel"><table>
       <thead><tr><th>Nummer</th><th>Datum</th><th>Klant</th><th>Levering</th><th>Status</th><th class="getal">Totaal</th></tr></thead>
       <tbody>${bestellingen.map((b) => `<tr><td><a href="#bestelling/${b.id}">${esc(b.nummer)}</a></td><td>${esc(b.aangemaakt.slice(0, 16))}</td><td>${esc(b.naam)}</td><td>${b.levering === 'afhalen' ? 'Afhalen' : esc(`${b.adres_postcode ?? ''} ${b.adres_gemeente ?? ''}`)}</td><td>${esc(STATUS_NAAM[b.status] || b.status)}${b.mollie_status === 'test' ? ' <span class="label uit">test</span>' : ''}</td><td class="getal">${euro(b.totaal_cent)}</td></tr>`).join('')}</tbody>
     </table></div>`
     : `<div class="leeg"><strong>Geen bestellingen${status ? ` met status "${esc(STATUS_NAAM[status])}"` : ''}.</strong><span>Betaalde bestellingen verschijnen hier vanzelf.</span></div>`}`;
-  app.querySelector('.filters').addEventListener('click', (e) => { const s = e.target.dataset.status; if (s !== undefined) toonBestellingen(s); });
+  app.querySelector('.filters[data-status-filters]').addEventListener('click', (e) => { const s = e.target.dataset.status; if (s !== undefined) toonBestellingen(s); });
+  totalenBlok(document.getElementById('totalen')).catch(() => { document.getElementById('totalen').innerHTML = '<p class="foutblok">De totalen konden niet geladen worden.</p>'; });
 }
 
 async function toonBestelling(id) {

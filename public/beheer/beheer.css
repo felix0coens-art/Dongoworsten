@@ -170,3 +170,23 @@ td.getal { text-align: right; font-variant-numeric: tabular-nums; }
 /* foto-soort */
 .foto select { width: 100%; font: inherit; font-size: 14px; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; }
 .foto-uitleg { grid-column: 1 / -1; }
+
+/* Totalen bij bestellingen */
+.totalen { margin-bottom: 28px; display: grid; gap: 12px; }
+.totalen h2, .totalen + h2 { margin: 0; }
+.cijfers { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.cijfers > div { background: var(--paper); border: var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 2px; }
+.cijfers span { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.cijfers strong { font-size: 26px; line-height: 1.15; }
+.cijfers small, .zacht { color: var(--muted); font-size: 14px; }
+.totalen tfoot th { border-top: 2px solid var(--ink); }
+th.getal { text-align: right; }
+.totalen tfoot th { color: var(--ink); font-variant-numeric: tabular-nums; }
+.totalen td:first-child { white-space: normal; min-width: 140px; }
+@media (max-width: 560px) {
+  .cijfers { grid-template-columns: 1fr 1fr; }
+  .cijfers strong { font-size: 22px; }
+  .totalen th, .totalen td { padding: 8px; white-space: normal; }
+  .totalen td:first-child { min-width: 0; }
+  .totalen .getal { white-space: nowrap; }
+}
