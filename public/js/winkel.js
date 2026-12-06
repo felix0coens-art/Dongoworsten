@@ -148,6 +148,14 @@ export function melding(html) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
 }
 
+/** Telefoonnummer voor een tel:-link: "0470 12 34 56" → "+32470123456" (Belgisch nummer zonder landcode krijgt +32). */
+export function telLink(nr) {
+  let t = String(nr || '').replace(/[^0-9+]/g, '');
+  if (t.startsWith('00')) t = '+' + t.slice(2);
+  else if (t.startsWith('0')) t = '+32' + t.slice(1);
+  return t;
+}
+
 // ---------- start: kop en voet ----------
 export async function startPagina() {
   toonAantal();
@@ -182,7 +190,7 @@ export async function startPagina() {
         bedrijf.ondernemingsnummer && `<li>Ondernemingsnummer ${esc(bedrijf.ondernemingsnummer)}</li>`,
         bedrijf.adres && `<li>${esc(bedrijf.adres).replace(/\n/g, '<br>')}</li>`,
         bedrijf.email && `<li><a href="mailto:${esc(bedrijf.email)}">${esc(bedrijf.email)}</a></li>`,
-        bedrijf.telefoon && `<li>${esc(bedrijf.telefoon)}</li>`,
+        bedrijf.telefoon && `<li><a href="tel:${esc(telLink(bedrijf.telefoon))}">${esc(bedrijf.telefoon)}</a></li>`,
         bedrijf.instagram && `<li><a class="insta" href="https://www.instagram.com/${encodeURIComponent(bedrijf.instagram)}/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="4.3" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="17.6" cy="6.4" r="1.4" fill="currentColor"/></svg>Volg ons op Instagram<span class="vh"> (@${esc(bedrijf.instagram)})</span></a></li>`,
       ].filter(Boolean).join('');
     }
