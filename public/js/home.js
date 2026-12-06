@@ -26,19 +26,28 @@ function verhaalHtml(tekst) {
   return html;
 }
 
+// Twee gelijke kaarten (aan huis / afhalen), elk met dezelfde opbouw: soort, prijs, uitleg, details.
 function leveringHtml(l) {
-  const delen = [];
+  const kaarten = [];
   if (l.leveren_aan) {
-    delen.push(`<div><h3>Diepgevroren, aan huis</h3><p>${esc(l.leveren_info || 'We leveren diepgevroren aan huis.')}</p>
-      ${l.postcodes.length ? `<p class="meta">We leveren in: ${esc(l.postcodes.join(', '))}.</p>` : ''}</div>`);
-    delen.push(`<div><p class="big">${l.leverkost_cent ? euro(l.leverkost_cent) : 'Gratis'}</p><p>Leverkost${l.gratis_vanaf_cent !== null && l.leverkost_cent ? ` voor bestellingen onder ${euro(l.gratis_vanaf_cent)}` : ''}.</p>
-      ${l.minimum_cent ? `<p class="meta">Minimaal bestelbedrag: ${euro(l.minimum_cent)}.</p>` : ''}</div>`);
-    if (l.gratis_vanaf_cent !== null && l.leverkost_cent) delen.push(`<div><p class="big">€ 0</p><p>Vanaf ${euro(l.gratis_vanaf_cent)} leveren we gratis.</p></div>`);
+    const gratisVanaf = l.gratis_vanaf_cent !== null && l.leverkost_cent;
+    kaarten.push(`<div class="lever-optie">
+      <h3>Diepgevroren aan huis</h3>
+      <p class="prijs"><span class="big">${l.leverkost_cent ? euro(l.leverkost_cent) : 'Gratis'}</span>${gratisVanaf ? `<span class="label">gratis vanaf ${euro(l.gratis_vanaf_cent)}</span>` : ''}</p>
+      <p>${esc(l.leveren_info || 'We leveren diepgevroren aan huis.')}</p>
+      ${l.postcodes.length ? `<p class="meta">We leveren in: ${esc(l.postcodes.join(', '))}.</p>` : ''}
+      ${l.minimum_cent ? `<p class="meta">Minimaal bestelbedrag: ${euro(l.minimum_cent)}.</p>` : ''}
+    </div>`);
   }
   if (l.afhalen_aan) {
-    delen.push(`<div><h3>Afhalen</h3><p>${esc(l.afhaal_adres)}</p>${l.afhaal_info ? `<p>${esc(l.afhaal_info)}</p>` : ''}<p class="meta">Afhalen is gratis.</p></div>`);
+    kaarten.push(`<div class="lever-optie">
+      <h3>Afhalen</h3>
+      <p class="prijs"><span class="big">Gratis</span></p>
+      <p class="adres">${esc(l.afhaal_adres)}</p>
+      ${l.afhaal_info ? `<p>${esc(l.afhaal_info)}</p>` : ''}
+    </div>`);
   }
-  return delen.join('');
+  return kaarten.join('');
 }
 
 function strookHtml(l) {
