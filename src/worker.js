@@ -115,6 +115,25 @@ async function ruimOp(env) {
   console.log('Opruiming: facturen / regels / bestellingen verwijderd:', r.map((x) => x.meta.changes).join(' / '));
 }
 
+async function mediaStukje(request, env) {
+  const vol = await env.ASSETS.fetch(new Request(request.url, { method: 'GET' }));
+  if (!vol.ok) return vol;
+  const type = vol.headers.get('content-type') || 'application/octet-stream';
+  const data = new Uint8Array(await vol.arrayBuffer());
+  const kop = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' };
+  const m = (request.headers.get('range') || '').match(/^bytes=(\d*)-(\d*)$/);
+  if (!m || (m[1] === '' && m[2] === '')) {
+    return new Response(request.method === 'HEAD' ? null : data, { headers: { ...kop, 'content-length': String(data.length) } });
+  }
+  let start = m[1] === '' ? Math.max(0, data.length - Number(m[2])) : Number(m[1]);
+  let einde = m[1] !== '' && m[2] !== '' ? Math.min(Number(m[2]), data.length - 1) : data.length - 1;
+  if (start >= data.length || start > einde) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${data.length}` } });
+  const stuk = data.subarray(start, einde + 1);
+  return new Response(request.method === 'HEAD' ? null : stuk, {
+    status: 206, headers: { ...kop, 'content-range': `bytes ${start}-${einde}/${data.length}`, 'content-length': String(stuk.length) },
+  });
+}
+
 // Als de extra zoekmachinegegevens niet lukken (bv. database even weg), toon dan gewoon de pagina.
 async function veiligSeo(fn, terugval) {
   try { return await fn(); } catch (e) { console.error('SEO:', e.message); return terugval(); }
@@ -143,6 +162,8 @@ export default {
       return Response.redirect(`${env.SITE_URL}${pad}${url.search}`, 301);
     }
     if (pad === '/robots.txt') return seo.robots(request, env);
+    // Video's in public/media: zelf in stukjes leveren (Range), nodig voor Safari op de iPhone.
+    if (pad.startsWith('/media/') && ['GET', 'HEAD'].includes(request.method)) return mediaStukje(request, env);
     if (pad === '/sitemap.xml') return veiligSeo(() => seo.sitemap(request, env), () => new Response('Niet beschikbaar', { status: 503 }));
 
     // Beheer-API: eerst de poort (login + herkomst), dan de route.
