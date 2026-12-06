@@ -32,7 +32,7 @@ function leveringHtml(l) {
   if (l.leveren_aan) {
     const gratisVanaf = l.gratis_vanaf_cent !== null && l.leverkost_cent;
     kaarten.push(`<div class="lever-optie">
-      <h3>Diepgevroren aan huis</h3>
+      <h3>Geleverd aan huis</h3>
       <p class="prijs"><span class="big">${l.leverkost_cent ? euro(l.leverkost_cent) : 'Gratis'}</span>${gratisVanaf ? `<span class="label">gratis vanaf ${euro(l.gratis_vanaf_cent)}</span>` : ''}</p>
       <p>${esc(l.leveren_info || 'We leveren diepgevroren aan huis.')}</p>
       ${l.postcodes.length ? `<p class="meta">We leveren in: ${esc(l.postcodes.join(', '))}.</p>` : ''}
