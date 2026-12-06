@@ -9,6 +9,7 @@ import * as beheerPaginaPoort from './routes/beheer/_middleware.js';
 import * as ik from './routes/api/beheer/ik.js';
 import * as beheerProducten from './routes/api/beheer/producten/index.js';
 import * as beheerProduct from './routes/api/beheer/producten/[id].js';
+import * as beheerVolgorde from './routes/api/beheer/producten/volgorde.js';
 import * as beheerProductFotos from './routes/api/beheer/producten/[id]/fotos.js';
 import * as beheerFoto from './routes/api/beheer/fotos/[id].js';
 import * as beheerInstellingen from './routes/api/beheer/instellingen/index.js';
@@ -33,6 +34,7 @@ import * as fotos from './routes/fotos/[[pad]].js';
 const ROUTES = [
   ['/api/beheer/ik', ik],
   ['/api/beheer/producten', beheerProducten],
+  ['/api/beheer/producten/volgorde', beheerVolgorde],
   ['/api/beheer/producten/:id', beheerProduct],
   ['/api/beheer/producten/:id/fotos', beheerProductFotos],
   ['/api/beheer/fotos/:id', beheerFoto],

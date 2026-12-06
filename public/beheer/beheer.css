@@ -48,6 +48,12 @@ main { padding-block: 28px 120px; }
 
 /* lijst producten */
 .lijst { background: var(--paper); border: var(--line); border-radius: 14px; overflow: hidden; }
+.rij-houder { display: flex; align-items: center; border-top: 1px solid #D5DEE2; }
+.rij-houder:first-child { border-top: 0; }
+.rij-houder .rij { flex: 1; min-width: 0; border-top: 0; }
+.pijlen { display: flex; flex-direction: column; gap: 4px; padding-left: 10px; }
+.pijlen .btn { padding: 0 10px; box-shadow: none; line-height: 1.4; }
+.pijlen .btn[disabled] { opacity: .25; cursor: default; }
 .rij { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 10px 14px; text-decoration: none; border-top: 1px solid #D5DEE2; }
 .rij:first-child { border-top: 0; }
 .rij:hover { background: var(--mist); }

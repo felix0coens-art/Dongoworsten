@@ -96,15 +96,33 @@ async function toonProducten() {
   const { producten } = await api('/api/beheer/producten');
   app.innerHTML = `
     <div class="kop"><h1>Producten</h1><a class="btn" href="#product/nieuw">Nieuw product</a>
-      <p>Alleen producten die op <b>zichtbaar</b> staan, verschijnen in de winkel.</p></div>
-    ${producten.length ? `<div class="lijst">${producten.map((p) => `
+      <p>Alleen producten die op <b>zichtbaar</b> staan, verschijnen in de winkel, in deze volgorde. Met ↑ en ↓ verschuif je een product.</p></div>
+    ${producten.length ? `<div class="lijst">${producten.map((p, i) => `
+      <div class="rij-houder">
+      <span class="pijlen">
+        <button type="button" class="btn wit klein" data-omhoog="${i}" ${i === 0 ? 'disabled' : ''} aria-label="${esc(p.naam)} hoger zetten">↑</button>
+        <button type="button" class="btn wit klein" data-omlaag="${i}" ${i === producten.length - 1 ? 'disabled' : ''} aria-label="${esc(p.naam)} lager zetten">↓</button>
+      </span>
       <a class="rij" href="#product/${p.id}">
         <span class="duim" style="${p.fotos[0] ? `background-image:url('${esc(p.fotos[0].url)}')` : ''}"></span>
         <span><strong>${esc(p.naam)}</strong><small>${esc(p.eenheid)}${p.voorraad !== null ? ` · voorraad ${p.voorraad}` : ''}</small></span>
         ${p.voorraad === 0 ? '<span class="label op">Uitverkocht</span>' : p.zichtbaar ? '<span class="label aan">Zichtbaar</span>' : '<span class="label uit">Verborgen</span>'}
         <span class="prijs">${euro(p.prijs_cent)}</span>
-      </a>`).join('')}</div>`
+      </a></div>`).join('')}</div>`
     : `<div class="leeg"><strong>Nog geen producten.</strong><span>Voeg je eerste worst toe met naam, prijs, ingrediënten en foto's.</span><a class="btn" href="#product/nieuw">Nieuw product</a></div>`}`;
+
+  app.querySelector('.lijst')?.addEventListener('click', async (e) => {
+    const k = e.target.closest('[data-omhoog],[data-omlaag]');
+    if (!k) return;
+    const i = Number(k.dataset.omhoog ?? k.dataset.omlaag);
+    const j = k.dataset.omhoog !== undefined ? i - 1 : i + 1;
+    const ids = producten.map((p) => p.id);
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    app.querySelectorAll('.pijlen button').forEach((b) => { b.disabled = true; });
+    try { await api('/api/beheer/producten/volgorde', { methode: 'PUT', body: { ids } }); melding('Volgorde bewaard'); }
+    catch (err) { melding(err.bericht, true); }
+    toonProducten();
+  });
 }
 
 const LEEG_PRODUCT = { naam: '', korte_tekst: '', omschrijving: '', prijs_cent: null, eenheid: '', gewicht_gram: null, ingredienten: '', bevat: [], sporen: [], bewaren: 'Diepgevroren bewaren bij −18 °C. Laat ontdooien in de koelkast en bereid binnen 24 uur. Niet opnieuw invriezen.', bereiden: '', diepvries: true, voorraad: null, zichtbaar: false, volgorde: 0, fotos: [] };
