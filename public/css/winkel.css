@@ -319,7 +319,14 @@ img { max-width: 100%; display: block; }
 @media (max-width: 520px) {
   .regel { grid-template-columns: 56px minmax(0, 1fr); }
   .regel .duim { width: 56px; height: 56px; }
-  .regel .rechts { grid-column: 1 / -1; grid-auto-flow: column; justify-content: space-between; align-items: center; }
+  .regel .rechts { grid-column: 1 / -1; grid-template-columns: auto auto; grid-template-areas: "qty prijs" "meer weg"; justify-content: space-between; align-items: center; gap: 10px 12px; }
+  .regel .rechts .qty { grid-area: qty; justify-self: start; }
+  .regel .rechts .meer { grid-area: meer; justify-self: start; }
+  .regel .rechts .price { grid-area: prijs; justify-self: end; }
+  .regel .rechts .weg { grid-area: weg; justify-self: end; }
+}
+@media (max-width: 380px) {
+  .regel .rechts { grid-template-areas: "qty prijs" "meer meer" "weg weg"; }
   .velden2 { grid-template-columns: 1fr; }
   .blok { padding: 16px; }
 }
