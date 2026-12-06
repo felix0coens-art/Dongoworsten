@@ -85,21 +85,25 @@ function toonVideo(bron) {
   v.muted = true; v.defaultMuted = true; v.setAttribute('muted', '');
   v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
   v.loop = true;
-  v.preload = 'auto';
+  v.preload = 'none'; // pas laden als hij bijna in beeld is
   v.setAttribute('aria-label', 'Worsten die aan het bakken zijn');
-  v.src = bron;
   kader.replaceChildren(v);
   blok.hidden = false;
+  document.getElementById('assortiment')?.classList.add('met-video');
+  let geladen = false;
+  const laad = () => { if (!geladen) { geladen = true; v.src = bron; v.preload = 'auto'; } };
 
   // Lukt automatisch afspelen niet (energiebesparing op de iPhone, minder beweging), toon dan de bediening.
   const metKnop = () => { v.controls = true; };
   const speel = () => v.play().catch(metKnop);
-  if (rustig) { metKnop(); return; }
+  if (rustig) { laad(); metKnop(); return; }
   v.autoplay = true;
   // Afspelen zodra de video in beeld komt; pauzeren als hij uit beeld is (spaart batterij en data).
   if ('IntersectionObserver' in window) {
+    // Ruim op voorhand laden (rootMargin), afspelen zodra een kwart in beeld is.
+    new IntersectionObserver((items) => items.forEach((i) => { if (i.isIntersecting) laad(); }), { rootMargin: '600px 0px' }).observe(v);
     new IntersectionObserver((items) => items.forEach((i) => (i.isIntersecting ? speel() : v.pause())), { threshold: 0.25 }).observe(v);
-  } else speel();
+  } else { laad(); speel(); }
   // Kan de browser het bestand niet afspelen (bv. HEVC in Chrome op Windows), verberg dan het blok.
-  v.addEventListener('error', () => { blok.hidden = true; });
+  v.addEventListener('error', () => { blok.hidden = true; document.getElementById('assortiment')?.classList.remove('met-video'); });
 }

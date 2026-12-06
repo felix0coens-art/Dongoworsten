@@ -416,6 +416,7 @@ function videoBlokHtml() {
     <p class="hulp">Een staande video, die automatisch en zonder geluid speelt onder het assortiment. MP4 werkt overal het best (iPhone: Instellingen → Camera → Formaten → "Meest compatibel"). Maximaal 95 MB; een korte clip van 10 à 20 seconden is ideaal.</p>
     <div id="video-nu" class="hulp">Even kijken…</div>
     <label class="oplaad" style="aspect-ratio:auto;padding:18px"><span>+ Video kiezen en opladen<small>MP4, MOV of WebM</small></span><input type="file" accept="video/mp4,video/quicktime,video/webm" id="video-invoer"></label>
+    <p id="video-waarschuwing" class="hulp" hidden style="background:#FBE3E9;border:2px solid var(--ink);border-radius:10px;padding:10px 12px"></p>
     <progress id="video-voortgang" max="100" value="0" hidden style="width:100%"></progress>
   </fieldset>`;
 }
@@ -435,10 +436,32 @@ async function startVideoBlok() {
     });
   };
   toon();
-  document.getElementById('video-invoer').addEventListener('change', (e) => {
+  // Gegevens van de video lezen in de browser: duur en afmetingen, om een te zware video te herkennen.
+  const leesVideo = (bestand) => new Promise((ok) => {
+    const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true;
+    const url = URL.createObjectURL(bestand);
+    v.onloadedmetadata = () => { ok({ duur: v.duration, breed: v.videoWidth, hoog: v.videoHeight }); URL.revokeObjectURL(url); };
+    v.onerror = () => { ok(null); URL.revokeObjectURL(url); };
+    v.src = url;
+  });
+
+  document.getElementById('video-invoer').addEventListener('change', async (e) => {
     const bestand = e.target.files[0];
     if (!bestand) return;
     if (bestand.size > 95 * 1024 * 1024) { melding('De video is te groot (maximaal 95 MB). Maak hem korter of kleiner.', true); e.target.value = ''; return; }
+    const info = await leesVideo(bestand);
+    const mbps = info && info.duur ? (bestand.size * 8) / info.duur / 1e6 : 0;
+    const groot = info && Math.max(info.breed, info.hoog) > 1920;
+    if ((mbps > 6 || groot) && !e.target.dataset.toch) {
+      const waarsch = document.getElementById('video-waarschuwing');
+      waarsch.hidden = false;
+      waarsch.innerHTML = `<strong>Deze video is zwaar</strong> (${(bestand.size / 1048576).toFixed(0)} MB voor ${Math.round(info.duur)} seconden${groot ? `, ${info.breed}×${info.hoog}` : ''}). Bij bezoekers kan hij daardoor haperen.
+        <br>Maak hem lichter: stuur hem naar jezelf via WhatsApp en sla die versie op, of film in 1080p aan 30 beelden per seconde (iPhone: Instellingen → Camera → Neem video op).
+        <br><button type="button" class="btn wit klein" id="video-toch" style="margin-top:8px">Toch deze video opladen</button>`;
+      document.getElementById('video-toch').onclick = () => { waarsch.hidden = true; e.target.dataset.toch = '1'; e.target.dispatchEvent(new Event('change')); };
+      return;
+    }
+    delete e.target.dataset.toch;
     const balk = document.getElementById('video-voortgang');
     balk.hidden = false; balk.value = 0;
     // XMLHttpRequest om de voortgang te kunnen tonen.
