@@ -1,17 +1,32 @@
 // Productpagina: /worst/<slug>. Ingrediënten en allergenen staan zichtbaar vóór de knop om te kopen.
-import { api, winkelInfo, startPagina, productKaart, snelkeuze, aantalTekst, mandje, melding, esc, euro, metVet, tekstNaarHtml } from './winkel.js';
+import { api, winkelInfo, startPagina, productKaart, snelkeuze, fotoPicture, fotoPaar, wisselHtml, aantalTekst, mandje, melding, esc, euro, metVet, tekstNaarHtml } from './winkel.js';
 
 startPagina();
 const doel = document.getElementById('product');
 const slug = decodeURIComponent(location.pathname.split('/')[2] || '');
 
+const GROOT = '(max-width: 820px) 100vw, 560px';
+
 function galerij(p) {
   if (!p.fotos.length) return '<div class="gallery"><div class="photo main"></div></div>';
-  const eerste = p.fotos[0];
+  const paar = fotoPaar(p);
+  // Gebakken/rauw vooraan als één beeld met schakelaar; andere foto's als duimpjes eronder.
+  const andere = paar ? p.fotos.filter((f) => f !== paar.gebakken && f !== paar.rauw) : p.fotos;
+  const eerste = andere[0];
+  const duimen = [
+    ...(paar ? [{ sleutel: 'paar', f: paar.gebakken, label: 'Gebakken en rauw' }] : []),
+    ...andere.map((f, i) => ({ sleutel: String(i), f, label: `Foto ${i + 1}` })),
+  ];
   return `<div class="gallery">
-    <figure class="photo main has-img" style="margin:0"><img id="hoofdfoto" src="${esc(eerste.url)}" alt="${esc(eerste.alt || p.naam)}"></figure>
-    ${p.fotos.length > 1 ? `<div class="thumbs" role="group" aria-label="Foto's">${p.fotos.map((f, i) => `
-      <button type="button" data-foto="${i}" aria-label="Foto ${i + 1}" aria-current="${i === 0}"><div class="photo has-img"><img src="${esc(f.url)}" alt="" loading="lazy"></div></button>`).join('')}</div>` : ''}
+    <figure class="photo main has-img" style="margin:0">
+      ${paar ? wisselHtml(paar, p, { sizes: GROOT, eager: true }) : ''}
+      <div class="los" ${paar ? 'hidden' : ''}>${eerste ? fotoPicture(eerste, { alt: eerste.alt || p.naam, sizes: GROOT, eager: !paar }) : ''}</div>
+    </figure>
+    ${paar ? `<div class="schakel" role="group" aria-label="Toon de worst">
+      <button type="button" data-toon="gebakken" aria-pressed="true">Gebakken</button><button type="button" data-toon="rauw" aria-pressed="false">Rauw</button>
+    </div>` : ''}
+    ${duimen.length > 1 ? `<div class="thumbs" role="group" aria-label="Foto's">${duimen.map((d, i) => `
+      <button type="button" data-foto="${d.sleutel}" aria-label="${esc(d.label)}" aria-current="${i === 0}"><div class="photo has-img">${fotoPicture(d.f, { alt: '', sizes: '120px' })}</div></button>`).join('')}</div>` : ''}
   </div>`;
 }
 
@@ -97,10 +112,24 @@ function render(p, winkel, anderen) {
   </div></section>` : ''}`;
 
   // foto's wisselen
+  const paar = fotoPaar(p);
+  const andere = paar ? p.fotos.filter((f) => f !== paar.gebakken && f !== paar.rauw) : p.fotos;
+  const hoofd = doel.querySelector('.gallery .main');
+  const schakel = doel.querySelector('.schakel');
+  doel.querySelectorAll('[data-toon]').forEach((b) => b.addEventListener('click', () => {
+    hoofd.classList.toggle('toon-rauw', b.dataset.toon === 'rauw');
+    schakel.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
   doel.querySelectorAll('[data-foto]').forEach((b) => b.addEventListener('click', () => {
-    const f = p.fotos[Number(b.dataset.foto)];
-    const img = document.getElementById('hoofdfoto');
-    img.src = f.url; img.alt = f.alt || p.naam;
+    const los = hoofd.querySelector('.los');
+    const wissel = hoofd.querySelector('.wissel');
+    if (b.dataset.foto === 'paar') {
+      los.hidden = true; wissel.hidden = false; if (schakel) schakel.hidden = false;
+    } else {
+      const f = andere[Number(b.dataset.foto)];
+      los.innerHTML = fotoPicture(f, { alt: f.alt || p.naam, sizes: GROOT, eager: true });
+      los.hidden = false; if (wissel) wissel.hidden = true; if (schakel) schakel.hidden = true;
+    }
     doel.querySelectorAll('[data-foto]').forEach((x) => x.setAttribute('aria-current', String(x === b)));
   }));
 

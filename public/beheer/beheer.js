@@ -182,7 +182,7 @@ async function toonProduct(id) {
       </fieldset>
 
       <fieldset><legend>Foto's</legend>
-        ${nieuw ? '<p class="hulp">Bewaar het product eerst; daarna kun je foto\'s toevoegen.</p>' : '<div class="fotos" id="fotos"></div><span class="hulp">De eerste foto is de hoofdfoto. Een korte omschrijving helpt mensen die de foto niet zien.</span>'}
+        ${nieuw ? '<p class="hulp">Bewaar het product eerst; daarna kun je foto\'s toevoegen.</p>' : '<div class="fotos" id="fotos"></div><span class="hulp">Een korte omschrijving helpt mensen die de foto niet zien (en Google).</span>'}
       </fieldset>
     </form>
     ${bewaarBalk(nieuw ? 'Product aanmaken' : 'Bewaren', nieuw ? '' : '<span id="verwijder-zone"><button type="button" class="btn gevaar" id="verwijder">Verwijderen</button></span>')}`;
@@ -262,42 +262,92 @@ async function toonProduct(id) {
   }
 }
 
+/**
+ * Maakt van een foto de webversies: de grootste JPG (max. 1600 px) en kleinere JPG's en WebP's (400, 800 px en vol formaat).
+ * Zo laadt een gsm een kleine foto en een groot scherm een scherpe. Lukt WebP niet (oudere Safari), dan alleen JPG.
+ */
+async function webversies(bestand, max = 1600) {
+  const bitmap = await createImageBitmap(bestand, { imageOrientation: 'from-image' }).catch(() => null);
+  if (!bitmap) return null;
+  const schaal = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const breed = Math.round(bitmap.width * schaal);
+  const maak = (w, type, kwaliteit) => new Promise((ok) => {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = Math.round(bitmap.height * (w / bitmap.width));
+    const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, c.width, c.height);
+    c.toBlob((bl) => ok(bl && bl.type === type ? bl : null), type, kwaliteit);
+  });
+  const hoofd = await maak(breed, 'image/jpeg', 0.86);
+  if (!hoofd) return null;
+  const extra = [];
+  for (const w of [400, 800, breed].filter((x, i, l) => x <= breed && l.indexOf(x) === i)) {
+    if (w < breed) { const j = await maak(w, 'image/jpeg', 0.82); if (j) extra.push([`jpg-${w}`, j]); }
+    const wp = await maak(w, 'image/webp', 0.8); if (wp) extra.push([`webp-${w}`, wp]);
+  }
+  return { hoofd, breed, extra };
+}
+
+const SOORTEN = [['', 'Gewone foto'], ['gebakken', 'Gebakken (standaard in de winkel)'], ['rauw', 'Rauw (bij aanraken)']];
+
 function toonFotos(p) {
   const doos = document.getElementById('fotos');
   const fotos = [...p.fotos].sort((a, b) => a.volgorde - b.volgorde);
-  doos.innerHTML = fotos.map((f, i) => `
+  const heeft = (s) => fotos.some((f) => f.soort === s);
+  doos.innerHTML = `
+    <p class="hulp foto-uitleg"><strong>Gebakken en rauw:</strong> in de winkel staat de gebakken foto; wie erover gaat of op het icoontje tikt, ziet de rauwe. Neem beide recht van boven, op dezelfde plek, zodat ze mooi in elkaar overvloeien.
+      ${heeft('gebakken') ? '' : ' <b>Nog geen gebakken foto.</b>'}${heeft('rauw') ? '' : ' <b>Nog geen rauwe foto.</b>'}</p>
+    ${fotos.map((f, i) => `
     <div class="foto" data-id="${f.id}">
-      ${i === 0 ? '<span class="eerste">Hoofdfoto</span>' : ''}
+      ${f.soort ? `<span class="eerste">${f.soort === 'gebakken' ? 'Gebakken' : 'Rauw'}</span>` : i === 0 && !heeft('gebakken') ? '<span class="eerste">Hoofdfoto</span>' : ''}
       <img src="${esc(f.url)}" alt="${esc(f.alt)}" loading="lazy">
+      <select data-soort="${f.id}" aria-label="Soort foto">${SOORTEN.map(([w, t]) => `<option value="${w}" ${f.soort === w ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <input type="text" value="${esc(f.alt)}" placeholder="Wat staat erop?" aria-label="Omschrijving van de foto" data-alt="${f.id}" maxlength="200">
       <div class="acties">
         <button type="button" class="btn wit klein" data-links="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Naar voren">←</button>
         <button type="button" class="btn wit klein" data-rechts="${i}" ${i === fotos.length - 1 ? 'disabled' : ''} aria-label="Naar achteren">→</button>
         <button type="button" class="btn gevaar klein" data-weg="${f.id}">Weg</button>
       </div>
-    </div>`).join('') + `
-    <label class="oplaad"><span>+ Foto's toevoegen<small>JPG, PNG of WebP</small></span><input type="file" accept="image/jpeg,image/png,image/webp" multiple id="foto-invoer"></label>`;
+    </div>`).join('')}
+    <label class="oplaad"><span>+ Gebakken foto<small>De vorige wordt een gewone foto</small></span><input type="file" accept="image/jpeg,image/png,image/webp" data-oplaad="gebakken"></label>
+    <label class="oplaad"><span>+ Rauwe foto<small>De vorige wordt een gewone foto</small></span><input type="file" accept="image/jpeg,image/png,image/webp" data-oplaad="rauw"></label>
+    <label class="oplaad"><span>+ Andere foto's<small>JPG, PNG of WebP</small></span><input type="file" accept="image/jpeg,image/png,image/webp" multiple data-oplaad=""></label>`;
 
   const herlaad = async () => { p.fotos = (await api(`/api/beheer/producten/${p.id}`)).product.fotos; toonFotos(p); };
+  const standaardAlt = (soort) => soort === 'rauw' ? `Rauwe ${p.naam} op een houten plank`
+    : soort === 'gebakken' ? `Gebakken ${p.naam} op een houten plank` : '';
 
-  doos.querySelector('#foto-invoer').addEventListener('change', async (e) => {
+  doos.querySelectorAll('[data-oplaad]').forEach((invoer) => invoer.addEventListener('change', async (e) => {
+    const soort = e.target.dataset.oplaad;
     const bestanden = [...e.target.files];
     for (const [n, b] of bestanden.entries()) {
-      melding(`Foto ${n + 1} van ${bestanden.length} opladen…`);
+      melding(`Foto ${n + 1} van ${bestanden.length} klaarmaken…`);
       const form = new FormData();
-      form.append('foto', await verklein(b), 'foto.jpg');
+      const w = await webversies(b);
+      if (w) {
+        form.append('foto', w.hoofd, 'foto.jpg');
+        form.append('breed', String(w.breed));
+        for (const [naam, bl] of w.extra) form.append(naam, bl, `${naam}.${naam.startsWith('webp') ? 'webp' : 'jpg'}`);
+      } else form.append('foto', await verklein(b), 'foto.jpg');
+      if (soort) form.append('soort', soort);
+      if (standaardAlt(soort)) form.append('alt', standaardAlt(soort));
+      melding(`Foto ${n + 1} van ${bestanden.length} opladen…`);
       try { await api(`/api/beheer/producten/${p.id}/fotos`, { methode: 'POST', form }); }
       catch (err) { melding(err.bericht, true); break; }
     }
     await herlaad();
     melding('Foto\'s toegevoegd');
-  });
+  }));
 
   doos.addEventListener('change', async (e) => {
-    const id = e.target.dataset.alt;
-    if (!id) return;
-    try { await api(`/api/beheer/fotos/${id}`, { methode: 'PATCH', body: { alt: e.target.value } }); melding('Omschrijving bewaard'); }
-    catch (err) { melding(err.bericht, true); }
+    const { alt, soort } = e.target.dataset;
+    if (alt) {
+      try { await api(`/api/beheer/fotos/${alt}`, { methode: 'PATCH', body: { alt: e.target.value } }); melding('Omschrijving bewaard'); }
+      catch (err) { melding(err.bericht, true); }
+    } else if (soort) {
+      try { await api(`/api/beheer/fotos/${soort}`, { methode: 'PATCH', body: { soort: e.target.value } }); melding('Bewaard'); await herlaad(); }
+      catch (err) { melding(err.bericht, true); }
+    }
   });
 
   doos.onclick = async (e) => {

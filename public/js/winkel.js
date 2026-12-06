@@ -63,6 +63,31 @@ export const winkelInfo = () => (winkelBelofte ??= api('/api/winkel'));
 /** Tekst met *woord* -> woord vet (allergenen), veilig ge-escaped. */
 export const metVet = (t) => esc(t).replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>');
 
+// ---------- foto's: webversies (srcset) en gebakken/rauw ----------
+export const KAART_SIZES = '(max-width: 560px) 50vw, (max-width: 980px) 33vw, 300px';
+
+/** <picture> met WebP en JPG in verschillende breedtes; de browser kiest zelf de juiste. */
+export function fotoPicture(f, { alt, sizes = KAART_SIZES, eager = false, cls = '' } = {}) {
+  const laden = eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
+  const maat = f.breed ? `width="${f.breed}" height="${f.breed}"` : '';
+  return `<picture${cls ? ` class="${cls}"` : ''}>${f.srcset_webp ? `<source type="image/webp" srcset="${esc(f.srcset_webp)}" sizes="${esc(sizes)}">` : ''}<img src="${esc(f.url)}" ${f.srcset_jpg ? `srcset="${esc(f.srcset_jpg)}" sizes="${esc(sizes)}"` : ''} alt="${esc(alt ?? f.alt)}" ${maat} ${laden} decoding="async"></picture>`;
+}
+
+/** De gebakken en rauwe foto van een product (als ze er allebei zijn). */
+export function fotoPaar(p) {
+  const gebakken = p.fotos?.find((f) => f.soort === 'gebakken');
+  const rauw = p.fotos?.find((f) => f.soort === 'rauw');
+  return gebakken && rauw ? { gebakken, rauw } : null;
+}
+
+/** Twee foto's exact op elkaar; de rauwe vervaagt erover (klasse "toon-rauw" of hover). */
+export function wisselHtml({ gebakken, rauw }, p, { sizes, eager = false } = {}) {
+  return `<div class="wissel" data-wissel>
+    ${fotoPicture(gebakken, { alt: gebakken.alt || `Twee gebakken ${p.naam}`, sizes, eager, cls: 'laag gebakken' })}
+    ${fotoPicture(rauw, { alt: rauw.alt || `Twee rauwe ${p.naam}`, sizes, cls: 'laag rauw' })}
+  </div>`;
+}
+
 export function fotoHtml(p, { cls = '', pos = '' } = {}) {
   const f = p.fotos?.[0];
   if (!f) return `<div class="photo ${cls}"></div>`;
@@ -81,15 +106,21 @@ export function aantalTekst(pakken, eenheid, { kort = false } = {}) {
   return kort ? String(pakken) : `${pakken} ${pakken === 1 ? 'pak' : 'pakken'}`;
 }
 
-export function productKaart(p, keuze = snelkeuze()) {
+export function productKaart(p, keuze = snelkeuze(), { eerste = false } = {}) {
   const chips = [
     !p.op_voorraad ? '<span class="chip sold">Uitverkocht</span>' : '',
     p.op_voorraad && p.bijna_op ? '<span class="chip bijna">Bijna op</span>' : '',
   ].join('');
-  return `<article class="card${p.op_voorraad ? '' : ' is-sold'}">
-    <a class="card-link" href="/worst/${esc(p.slug)}" aria-label="${esc(p.naam)}">
-      <div style="position:relative">${fotoHtml(p)}<div class="chips">${chips}</div></div>
-    </a>
+  const paar = fotoPaar(p);
+  return `<article class="card${p.op_voorraad ? '' : ' is-sold'}${paar ? ' heeft-wissel' : ''}">
+    <div class="card-foto">
+      <a class="card-link" href="/worst/${esc(p.slug)}" aria-label="${esc(p.naam)}">
+        ${paar ? `<div class="photo has-img">${wisselHtml(paar, p, { eager: eerste })}</div>`
+          : p.fotos?.[0] ? `<div class="photo has-img">${fotoPicture(p.fotos[0], { alt: p.fotos[0].alt || p.naam, eager: eerste })}</div>` : fotoHtml(p)}
+      </a>
+      <div class="chips">${chips}</div>
+      ${paar ? `<button type="button" class="wissel-knop" data-wissel-knop aria-pressed="false" aria-label="Toon ${esc(p.naam)} rauw"><span class="g">Gebakken</span><span class="r">Rauw</span></button>` : ''}
+    </div>
     <div class="body">
       <h3><a class="card-link" href="/worst/${esc(p.slug)}">${esc(p.naam)}</a></h3>
       <p class="meta">${esc([p.eenheid, p.gewicht_gram ? `± ${p.gewicht_gram} g` : ''].filter(Boolean).join(' · '))}</p>
@@ -162,6 +193,16 @@ export async function startPagina() {
   document.getElementById('cart-btn')?.classList.remove('bump');
 
   document.addEventListener('click', (e) => {
+    // Gebakken/rauw wisselen op een kaart (tik op het label; op een computer ook bij erover gaan).
+    const w = e.target.closest('[data-wissel-knop]');
+    if (w) {
+      e.preventDefault();
+      const kaart = w.closest('.card');
+      const rauw = !kaart.classList.contains('toon-rauw');
+      kaart.classList.toggle('toon-rauw', rauw);
+      w.setAttribute('aria-pressed', String(rauw));
+      return;
+    }
     // Aantal kiezen: knop oplichten en de prijs op "In mandje" aanpassen.
     const k = e.target.closest('[data-snel] .snel-keuze');
     if (k) {

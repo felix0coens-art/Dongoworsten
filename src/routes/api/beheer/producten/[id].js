@@ -1,6 +1,6 @@
 import { json, fout, leesJson, veilig } from '../../../../lib/http.js';
 import { controleerProduct } from '../../../../lib/validatie.js';
-import { haalProduct, uniekeSlug, productWaarden } from '../../../../lib/db.js';
+import { haalProduct, uniekeSlug, productWaarden, fotoSleutels } from '../../../../lib/db.js';
 
 function leesId(params) {
   const id = Number(params.id);
@@ -36,11 +36,11 @@ export const onRequestDelete = ({ params, env }) =>
     const id = leesId(params);
     const bestaand = id && (await haalProduct(env.DB, 'id', id));
     if (!bestaand) return fout(404, 'Product niet gevonden.');
-    const { results } = await env.DB.prepare('SELECT sleutel FROM fotos WHERE product_id = ?').bind(id).all();
+    const { results } = await env.DB.prepare('SELECT * FROM fotos WHERE product_id = ?').bind(id).all();
     await env.DB.batch([
       env.DB.prepare('DELETE FROM fotos WHERE product_id = ?').bind(id),
       env.DB.prepare('DELETE FROM producten WHERE id = ?').bind(id),
     ]);
-    if (results.length) await env.FOTOS.delete(results.map((f) => f.sleutel));
+    if (results.length) await env.FOTOS.delete(results.flatMap(fotoSleutels));
     return json({ ok: true });
   });

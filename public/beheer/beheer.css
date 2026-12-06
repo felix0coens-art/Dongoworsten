@@ -166,3 +166,7 @@ td.getal { text-align: right; font-variant-numeric: tabular-nums; }
 .ronde label { display: grid; gap: 4px; font-weight: 700; font-size: 14px; }
 .ronde input { width: 100%; }
 @media (max-width: 760px) { .ronde { grid-template-columns: minmax(0, 1fr); } .ronde button { justify-self: start; } }
+
+/* foto-soort */
+.foto select { width: 100%; font: inherit; font-size: 14px; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; }
+.foto-uitleg { grid-column: 1 / -1; }

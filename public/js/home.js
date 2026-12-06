@@ -94,7 +94,7 @@ function strookHtml(l) {
   try {
     const { producten } = await api('/api/producten');
     grid.innerHTML = producten.length
-      ? producten.map((p) => productKaart(p, keuze)).join('')
+      ? producten.map((p, i) => productKaart(p, keuze, { eerste: i === 0 })).join('')
       : '<div class="leeg-blok" style="grid-column:1/-1"><h2>De vriezer wordt gevuld</h2><p>Er liggen nog geen worsten klaar. Kom snel terug.</p></div>';
   } catch (e) {
     grid.innerHTML = `<p class="foutblok" style="grid-column:1/-1">${esc(e.bericht || 'De worsten konden niet geladen worden.')} Herlaad de pagina.</p>`;

@@ -391,3 +391,31 @@ img { max-width: 100%; display: block; }
 .site-foot .insta { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 800; color: var(--ink); text-decoration: none; background: var(--pink); border: 2px solid var(--ink); border-radius: 999px; padding: 6px 14px 6px 10px; box-shadow: 0 3px 0 var(--ink); }
 .site-foot .insta:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--ink); }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- gebakken / rauw: twee foto's exact op elkaar ---------- */
+.card-foto { position: relative; }
+.card-foto .photo { aspect-ratio: 1; }
+.photo picture, .photo picture img { display: block; width: 100%; height: 100%; }
+.photo picture img { object-fit: cover; }
+.wissel { position: relative; width: 100%; height: 100%; aspect-ratio: 1; overflow: hidden; }
+.wissel .laag { position: absolute; inset: 0; transition: opacity .3s ease; }
+.wissel .laag img { width: 100%; height: 100%; object-fit: cover; }
+.wissel .rauw { opacity: 0; }
+.toon-rauw .wissel .rauw { opacity: 1; }
+@media (hover: hover) { .card.heeft-wissel:hover .wissel .rauw { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .wissel .laag { transition: none; } }
+.card.heeft-wissel:hover { transform: translateY(-4px); }
+.wissel-knop { position: absolute; right: 10px; bottom: 10px; display: inline-flex; padding: 3px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; color: var(--ink); }
+.wissel-knop span { padding: 4px 9px; border-radius: 999px; transition: background .3s, color .3s; }
+.wissel-knop .g, .card.toon-rauw .wissel-knop .r { background: var(--ink); color: var(--paper); }
+.card.toon-rauw .wissel-knop .g { background: none; color: var(--ink); }
+@media (hover: hover) { .card.heeft-wissel:hover .wissel-knop .r { background: var(--ink); color: var(--paper); } .card.heeft-wissel:hover .wissel-knop .g { background: none; color: var(--ink); } }
+@media (max-width: 560px) { .wissel-knop { right: 6px; bottom: 6px; font-size: 11px; } .wissel-knop span { padding: 3px 6px; } }
+.gallery .main { position: relative; }
+.gallery .main .los { width: 100%; height: 100%; }
+.schakel { display: inline-flex; justify-self: start; padding: 4px; border: var(--line); border-radius: 999px; background: var(--paper); }
+.schakel button { font: inherit; font-weight: 800; font-size: 17px; padding: 8px 22px; border: 0; border-radius: 999px; background: none; color: var(--ink); cursor: pointer; transition: background .3s, color .3s; }
+.schakel button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+/* de rand onder de foto valt buiten het vierkant: foto's blijven exact 1:1 */
+.card-foto .photo { aspect-ratio: auto; }
+.card-foto .photo > picture { aspect-ratio: 1; }

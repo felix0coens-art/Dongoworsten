@@ -23,8 +23,30 @@ export function productUitRij(rij, fotos = []) {
     zichtbaar: !!rij.zichtbaar,
     volgorde: rij.volgorde,
     gewijzigd: rij.gewijzigd,
-    fotos: fotos.map((f) => ({ id: f.id, url: `/fotos/${f.sleutel}`, alt: f.alt, volgorde: f.volgorde })),
+    fotos: fotos.map(fotoUitRij),
   };
+}
+
+/** Een foto zoals de site en het beheer ze krijgen: url (grootste JPG), soort en de srcsets van de webversies. */
+export function fotoUitRij(f) {
+  const basis = `/fotos/${f.sleutel.replace(/\.(jpg|png|webp)$/, '')}`;
+  let v = null;
+  try { v = f.varianten ? JSON.parse(f.varianten) : null; } catch { v = null; }
+  const uit = { id: f.id, url: `/fotos/${f.sleutel}`, alt: f.alt, volgorde: f.volgorde, soort: f.soort || '' };
+  if (v?.breed) {
+    uit.breed = v.breed;
+    uit.srcset_jpg = [...(v.jpg || []).map((w) => `${basis}-${w}.jpg ${w}w`), `/fotos/${f.sleutel} ${v.breed}w`].join(', ');
+    if (v.webp?.length) uit.srcset_webp = v.webp.map((w) => `${basis}-${w}.webp ${w}w`).join(', ');
+  }
+  return uit;
+}
+
+/** Alle R2-sleutels van een foto (origineel + webversies), om samen te verwijderen. */
+export function fotoSleutels(f) {
+  const basis = f.sleutel.replace(/\.(jpg|png|webp)$/, '');
+  let v = null;
+  try { v = f.varianten ? JSON.parse(f.varianten) : null; } catch { v = null; }
+  return [f.sleutel, ...(v?.jpg || []).map((w) => `${basis}-${w}.jpg`), ...(v?.webp || []).map((w) => `${basis}-${w}.webp`)];
 }
 
 export async function fotosPerProduct(db, ids) {
