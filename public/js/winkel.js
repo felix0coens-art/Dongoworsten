@@ -1,6 +1,8 @@
 // Gedeeld voor alle winkelpagina's: mandje, opmaak, kop en voet.
 // Het mandje bevat alleen product-id en aantal; prijzen komen altijd van de server.
 
+import { huidigeRonde, bestelPeriode, rondeDelen } from './rondes.js';
+
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const euro = (cent) => '€ ' + (cent / 100).toFixed(2).replace('.', ',');
 
@@ -154,6 +156,16 @@ export async function startPagina() {
     if (!info.bestellen_open && info.levering?.bestellen_vanaf) {
       document.querySelector('.site-head')?.insertAdjacentHTML('afterend',
         `<div class="aankondiging"><div class="wrap">Bestellen kan vanaf ${esc(wanneer(info.levering.bestellen_vanaf))}. Bekijk alvast de worsten!</div></div>`);
+    } else if (info.bestellen_open) {
+      // Leverronde: tot wanneer bestellen voor welke levering/afhaling.
+      const rondes = info.levering?.rondes || [];
+      const r = huidigeRonde(rondes);
+      const delen = r ? rondeDelen(r, info.levering) : [];
+      if (delen.length) {
+        const periode = bestelPeriode(rondes, r) || 'Bestel nu';
+        document.querySelector('.site-head')?.insertAdjacentHTML('afterend',
+          `<div class="aankondiging"><div class="wrap"><strong>${esc(periode)}</strong> <span class="pijl">→</span> ${delen.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' <span class="sep">·</span> ')}</div></div>`);
+      }
     }
   } catch { /* voet blijft zonder gegevens */ }
 }

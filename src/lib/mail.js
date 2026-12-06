@@ -3,6 +3,13 @@
 // RESEND_API_BASE is alleen voor lokaal testen met de nagebootste dienst en werkt niet buiten localhost.
 import { leesInstellingen } from './db.js';
 import { factuurPdf } from './factuur.js';
+import { huidigeRonde, wanneerVoorWijze } from '../../public/js/rondes.js';
+
+/** Wanneer deze bestelling geleverd/afgehaald wordt, volgens de leverronde op het moment van bestellen. */
+function momentVan(b, levering) {
+  const gemaakt = b.aangemaakt ? new Date(`${String(b.aangemaakt).replace(' ', 'T')}Z`) : new Date();
+  return wanneerVoorWijze(huidigeRonde(levering?.rondes, Number.isNaN(gemaakt.getTime()) ? new Date() : gemaakt), b.levering);
+}
 
 // PDF (Uint8Array) naar base64 voor een bijlage, in stukken om grote bestanden aan te kunnen.
 function base64(bytes) {
@@ -94,6 +101,7 @@ const TEST_BANNER = '<p style="background:#FBE3E9;border:2px dashed #E95D7C;bord
 
 export function mailKlant(b, regels, { bedrijf, levering }, siteUrl, factuur = null) {
   const voornaam = String(b.naam).split(' ')[0];
+  const moment = momentVan(b, levering);
   const test = b.mollie_status === 'test';
   const plaats = b.levering === 'afhalen'
     ? `<p><strong>Afhalen</strong><br>${esc(levering?.afhaal_adres)}${levering?.afhaal_info ? `<br>${esc(levering.afhaal_info)}` : ''}</p>`
@@ -108,7 +116,8 @@ export function mailKlant(b, regels, { bedrijf, levering }, siteUrl, factuur = n
     <p>${test ? 'Je testbestelling is ontvangen.' : 'Je betaling is gelukt.'} Dit is je bestelling <strong>${esc(b.nummer)}</strong>:</p>
     ${regelsTabel(b, regels)}
     ${plaats}
-    <p>${b.levering === 'afhalen' ? 'We nemen contact met je op om een afhaalmoment af te spreken.' : 'We nemen contact met je op om een levermoment af te spreken. Je worsten komen diepgevroren aan: leg ze meteen in de diepvriezer.'}</p>
+    ${moment ? `<p><strong>${b.levering === 'afhalen' ? 'Afhalen' : 'Levering'}:</strong> ${esc(moment)}</p>` : ''}
+    <p>${b.levering === 'afhalen' ? (moment ? 'Kom je worsten dan afhalen. Past het niet? Laat het ons weten.' : 'We nemen contact met je op om een afhaalmoment af te spreken.') : `${moment ? 'Je krijgt nog een bericht met het precieze levermoment.' : 'We nemen contact met je op om een levermoment af te spreken.'} Je worsten komen diepgevroren aan: leg ze meteen in de diepvriezer.`}</p>
     ${factuurAlinea(b, siteUrl, factuur)}
     <p>Vragen? Antwoord gewoon op deze mail${contact ? ` of contacteer ons via ${contact}` : ''}.</p>`, voet);
 
@@ -116,20 +125,22 @@ export function mailKlant(b, regels, { bedrijf, levering }, siteUrl, factuur = n
     ...(test ? ['TESTBESTELLING: er werd niets betaald en er wordt niets geleverd.', ''] : []),
     `Bedankt, ${voornaam}!`, '', `${test ? 'Je testbestelling is ontvangen.' : 'Je betaling is gelukt.'} Dit is je bestelling ${b.nummer}:`, '', regelsTekst(b, regels), '',
     b.levering === 'afhalen' ? `Afhalen: ${levering?.afhaal_adres || ''}` : `Leveren aan: ${b.adres_straat}, ${b.adres_postcode} ${b.adres_gemeente}`,
-    '', b.levering === 'afhalen' ? 'We nemen contact met je op om een afhaalmoment af te spreken.' : 'We nemen contact met je op om een levermoment af te spreken. Je worsten komen diepgevroren aan.',
+    moment ? `${b.levering === 'afhalen' ? 'Afhalen' : 'Levering'}: ${moment}` : '',
+    '', b.levering === 'afhalen' ? (moment ? 'Kom je worsten dan afhalen.' : 'We nemen contact met je op om een afhaalmoment af te spreken.') : `${moment ? 'Je krijgt nog een bericht met het precieze levermoment.' : 'We nemen contact met je op om een levermoment af te spreken.'} Je worsten komen diepgevroren aan.`,
     '', factuurTekst(b, siteUrl, factuur), '', 'Vragen? Antwoord gewoon op deze mail.', '', 'Dongo Worsten', `${siteUrl}/voorwaarden`,
   ].join('\n');
   return { onderwerp: `${test ? '[TEST] ' : ''}Bedankt voor je bestelling ${b.nummer}`, html, tekst };
 }
 
-export function mailWinkel(b, regels, siteUrl, factuur = null) {
+export function mailWinkel(b, regels, siteUrl, factuur = null, levering = null) {
+  const moment = momentVan(b, levering);
   const link = `${siteUrl}/beheer/#bestelling/${b.id}`;
   const test = b.mollie_status === 'test';
   const html = omhulsel(`Nieuwe bestelling ${b.nummer}`, `
     ${test ? TEST_BANNER : ''}
     <p><strong>${esc(b.naam)}</strong><br><a href="mailto:${esc(b.email)}">${esc(b.email)}</a><br><a href="tel:${esc(String(b.telefoon).replace(/[^0-9+]/g, ''))}">${esc(b.telefoon)}</a></p>
     ${b.bedrijf_naam ? `<p style="background:#D9EBF2;padding:8px 12px;border-radius:8px"><strong>Bestelling van een bedrijf:</strong> ${esc(b.bedrijf_naam)}, btw ${esc(b.bedrijf_btw)}.<br>Factuur ${esc(factuur?.nummer || '')} zit in de bijlage: importeer de PDF in Accountable (Omzet → Factuur importeren) en verstuur ze via Peppol. Vink daarna in het beheer "via Peppol verstuurd" aan.</p>` : ''}
-    <p><strong>${b.levering === 'afhalen' ? 'Komt afhalen' : 'Leveren aan'}</strong>${b.levering === 'leveren' ? `<br>${esc(b.adres_straat)}<br>${esc(b.adres_postcode)} ${esc(b.adres_gemeente)}` : ''}</p>
+    <p><strong>${b.levering === 'afhalen' ? 'Komt afhalen' : 'Leveren aan'}</strong>${b.levering === 'leveren' ? `<br>${esc(b.adres_straat)}<br>${esc(b.adres_postcode)} ${esc(b.adres_gemeente)}` : ''}${moment ? `<br>Wanneer: ${esc(moment)}` : ''}</p>
     ${b.opmerking ? `<p><strong>Opmerking</strong><br>${esc(b.opmerking)}</p>` : ''}
     ${regelsTabel(b, regels)}
     ${b.notitie ? `<p style="background:#FBE3E9;padding:8px 12px;border-radius:8px"><strong>Let op:</strong> ${esc(b.notitie)}</p>` : ''}
@@ -138,6 +149,7 @@ export function mailWinkel(b, regels, siteUrl, factuur = null) {
   const tekst = [
     `Nieuwe bestelling ${b.nummer}`, '', b.naam, b.email, b.telefoon, '',
     b.levering === 'afhalen' ? 'Komt afhalen' : `Leveren aan: ${b.adres_straat}, ${b.adres_postcode} ${b.adres_gemeente}`,
+    moment ? `Wanneer: ${moment}` : '',
     b.opmerking ? `\nOpmerking: ${b.opmerking}` : '', '', regelsTekst(b, regels), b.notitie ? `\nLet op: ${b.notitie}` : '', '', link,
   ].join('\n');
   return { onderwerp: `${test ? '[TEST] ' : ''}Nieuwe bestelling ${b.nummer} – ${b.naam} – ${euro(b.totaal_cent)}`, html, tekst };
@@ -161,7 +173,7 @@ export async function verstuurBestelmails(env, eigenUrl, b, siteUrl) {
   // Iedereen krijgt de factuur als PDF in de bijlage; bedrijven ontvangen ze daarnaast via Peppol.
   await verstuur(env, eigenUrl, { naar: b.email, ...klant, antwoordAan: winkelAdres, sleutel: `bestelling-${b.id}-klant`, bijlagen: pdf });
   if (winkelAdres) {
-    const winkel = mailWinkel(b, regels, siteUrl, factuur);
+    const winkel = mailWinkel(b, regels, siteUrl, factuur, inst.levering);
     await verstuur(env, eigenUrl, { naar: winkelAdres, ...winkel, antwoordAan: b.email, sleutel: `bestelling-${b.id}-winkel`, bijlagen: pdf });
   }
   await env.DB.prepare('UPDATE bestellingen SET mails_verstuurd = 1 WHERE id = ?').bind(b.id).run();

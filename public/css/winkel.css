@@ -116,14 +116,25 @@ img { max-width: 100%; display: block; }
 .story-photos .photo { border-color: var(--paper); }
 
 /* ---------- levering ---------- */
-.delivery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; }
+.delivery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+@media (max-width: 700px) { .delivery { grid-template-columns: minmax(0, 1fr); } }
 .lever-optie { border: var(--line); border-radius: var(--r); padding: 24px 26px 26px; display: grid; gap: 12px; align-content: start; background: var(--paper); box-shadow: 6px 6px 0 var(--ink); }
-.lever-optie:nth-child(2) { background: var(--sky); }
+.lever-optie.afhalen { background: var(--sky); }
 .lever-optie h3 { font-size: 24px; }
 .lever-optie .prijs { display: flex; align-items: center; min-height: 58px; flex-wrap: wrap; gap: 6px 14px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
 .lever-optie .big { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .lever-optie .label { background: var(--pink); color: var(--paper); font-weight: 700; font-size: 15px; padding: 4px 12px; border-radius: 999px; border: 2px solid var(--ink); }
 .lever-optie .adres { font-weight: 700; }
+.lever-rondes { grid-column: 1 / -1; background: var(--pink-soft); }
+.lever-rondes ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.lever-rondes li { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; align-items: baseline; padding: 14px 0; border-top: 2px solid var(--ink); }
+.lever-rondes li:first-child { border-top: 0; padding-top: 4px; }
+.lever-rondes .periode { font-weight: 800; font-size: 20px; white-space: nowrap; }
+.lever-rondes li.nu .periode { color: var(--ink); background: var(--pink); border: 2px solid var(--ink); border-radius: 999px; padding: 2px 12px; justify-self: start; }
+.lever-rondes .momenten { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 18px; }
+.lever-rondes .momenten b { font-weight: 800; margin-right: 4px; }
+@media (max-width: 640px) { .lever-rondes li { grid-template-columns: minmax(0, 1fr); } .lever-rondes .periode { font-size: 17px; } .aankondiging { font-size: 15px; } }
+.aankondiging .pijl, .aankondiging .sep { opacity: .7; margin-inline: 4px; }
 .admin-note { font-size: 13px; color: var(--muted); border: 2px dashed var(--muted); border-radius: 8px; padding: 4px 10px; width: fit-content; }
 .admin-note::before { content: "Beheer · "; font-weight: 700; }
 

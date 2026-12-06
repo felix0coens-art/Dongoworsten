@@ -159,3 +159,10 @@ td.getal { text-align: right; font-variant-numeric: tabular-nums; }
   fieldset { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* leverrondes */
+#rondes { display: grid; gap: 12px; margin-block: 10px 14px; }
+.ronde { display: grid; grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; padding: 12px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper, #fff); }
+.ronde label { display: grid; gap: 4px; font-weight: 700; font-size: 14px; }
+.ronde input { width: 100%; }
+@media (max-width: 760px) { .ronde { grid-template-columns: minmax(0, 1fr); } .ronde button { justify-self: start; } }

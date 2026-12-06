@@ -1,6 +1,7 @@
 // Mandje en afrekenen. De bedragen die je hier ziet komen van de server (/api/mandje);
 // bij het betalen rekent de server alles opnieuw uit.
 import { api, winkelInfo, startPagina, mandje, esc, euro, wanneer } from './winkel.js';
+import { huidigeRonde, wanneerVoorWijze, datumTekst } from './rondes.js';
 
 startPagina();
 const kassa = document.getElementById('kassa');
@@ -72,6 +73,7 @@ function render() {
         </div>
         ${wijze === 'leveren' && l.leveren_info ? `<p class="let-op">${esc(l.leveren_info)}</p>` : ''}
         ${wijze === 'afhalen' && l.afhaal_info ? `<p class="let-op">${esc(l.afhaal_info)}</p>` : ''}
+        ${(() => { const r = huidigeRonde(l.rondes); const m = wanneerVoorWijze(r, wijze); return m ? `<p class="let-op wanneer"><strong>${wijze === 'afhalen' ? 'Afhalen' : 'Levering'}: ${esc(m)}</strong>${r.tot ? `<br>Voor bestellingen tot en met ${esc(datumTekst(r.tot))}.` : ''}</p>` : ''; })()}
         ${berekening.problemen.levering ? `<p class="foutblok">${esc(berekening.problemen.levering)}</p>` : ''}
       </div>
 

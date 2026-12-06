@@ -1,5 +1,6 @@
 // Startpagina: teksten, producten en levering uit het beheer.
 import { api, winkelInfo, startPagina, productKaart, esc, euro } from './winkel.js';
+import { komendeRondes, bestelPeriode, rondeDelen } from './rondes.js';
 
 startPagina();
 
@@ -29,6 +30,19 @@ function verhaalHtml(tekst) {
 // Twee gelijke kaarten (aan huis / afhalen), elk met dezelfde opbouw: soort, prijs, uitleg, details.
 function leveringHtml(l) {
   const kaarten = [];
+  const rondes = l.rondes || [];
+  const komend = komendeRondes(rondes);
+  if (komend.length) {
+    kaarten.push(`<div class="lever-optie lever-rondes">
+      <h3>Wanneer krijg je je worsten?</h3>
+      <ul>${komend.map((r, i) => {
+        const delen = rondeDelen(r, l);
+        if (!delen.length) return '';
+        return `<li class="${i === 0 ? 'nu' : ''}"><span class="periode">${esc(bestelPeriode(rondes, r) || 'Bestel nu')}</span>
+          <span class="momenten">${delen.map(([k, v]) => `<span><b>${esc(k)}</b> ${esc(v)}</span>`).join('')}</span></li>`;
+      }).join('')}</ul>
+    </div>`);
+  }
   if (l.leveren_aan) {
     const gratisVanaf = l.gratis_vanaf_cent !== null && l.leverkost_cent;
     kaarten.push(`<div class="lever-optie">
@@ -40,7 +54,7 @@ function leveringHtml(l) {
     </div>`);
   }
   if (l.afhalen_aan) {
-    kaarten.push(`<div class="lever-optie">
+    kaarten.push(`<div class="lever-optie afhalen">
       <h3>Afhalen</h3>
       <p class="prijs"><span class="big">Gratis</span></p>
       <p class="adres">${esc(l.afhaal_adres)}</p>

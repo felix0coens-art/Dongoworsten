@@ -341,6 +341,13 @@ async function toonInstelling(sleutel) {
           ${veld('afhaal_adres', 'Afhaaladres', tekstInvoer('afhaal_adres', w.afhaal_adres))}
           ${veld('afhaal_info', 'Wanneer kan men afhalen?', tekstVak('afhaal_info', w.afhaal_info, 'placeholder="Bv. op zaterdag tussen 10 en 12 uur, na afspraak."'))}
         </fieldset>
+        <fieldset id="rondes-blok"><legend>Leverrondes</legend>
+          <p class="hulp">Tot wanneer moet men bestellen, en wanneer wordt er dan geleverd of afgehaald? De site toont dit bovenaan, bij levering en in het mandje; het staat ook in de bevestigingsmail. Een ronde verdwijnt vanzelf van de site na de laatste besteldag. Laat bij de laatste ronde de datum leeg als ze geen einde heeft.</p>
+          <div class="veld" data-veld="rondes">
+            <div id="rondes">${(w.rondes?.length ? w.rondes : []).map(rondeRij).join('')}</div>
+            <button type="button" class="btn wit klein" id="ronde-erbij">+ Ronde toevoegen</button>
+          </div>
+        </fieldset>
         <fieldset><legend>Wanneer kan er besteld worden?</legend>
           ${veld('bestellen_vanaf', 'Bestellen kan pas vanaf', `<input type="datetime-local" id="v-vanaf" name="vanaf" value="${w.bestellen_vanaf ? esc(lokaal(w.bestellen_vanaf)) : ''}">`, 'Leeg laten = bestellen kan altijd. Tot dit moment toont de site bovenaan wanneer bestellen kan, en is bestellen uitgeschakeld.')}
         </fieldset>`,
@@ -354,7 +361,24 @@ async function toonInstelling(sleutel) {
         uit.postcodes = f.postcodes.value.split(/[\s,;]+/).filter(Boolean);
         // Het veld toont Belgische tijd; de browser zet het om naar een vast tijdstip.
         uit.bestellen_vanaf = f.vanaf.value ? new Date(f.vanaf.value).toISOString() : '';
+        uit.rondes = [...document.querySelectorAll('#rondes .ronde')]
+          .map((r) => ({ tot: r.querySelector('[data-r=tot]').value, leveren: r.querySelector('[data-r=leveren]').value.trim(), afhalen: r.querySelector('[data-r=afhalen]').value.trim() }))
+          .filter((r) => r.tot || r.leveren || r.afhalen);
         return { uit, fouten };
+      },
+      na() {
+        const lijst = document.getElementById('rondes');
+        document.getElementById('ronde-erbij').addEventListener('click', () => {
+          lijst.insertAdjacentHTML('beforeend', rondeRij({ tot: '', leveren: '', afhalen: '' }));
+          lijst.lastElementChild.querySelector('input').focus();
+          document.getElementById('formulier').dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        lijst.addEventListener('click', (e) => {
+          const weg = e.target.closest('[data-ronde-weg]');
+          if (!weg) return;
+          weg.closest('.ronde').remove();
+          document.getElementById('formulier').dispatchEvent(new Event('input', { bubbles: true }));
+        });
       },
     },
     teksten: {
@@ -397,6 +421,7 @@ async function toonInstelling(sleutel) {
   const v = vormen[sleutel];
   app.innerHTML = `<div class="kop"><h1>${v.titel}</h1><p>${v.uitleg}</p></div>${sleutel === 'teksten' ? videoBlokHtml() : ''}<form id="formulier" novalidate>${v.html}</form>${bewaarBalk('Bewaren')}`;
   if (sleutel === 'teksten') startVideoBlok();
+  v.na?.();
   const form = document.getElementById('formulier');
   volgWijzigingen(form);
   form.addEventListener('submit', (e) => {
@@ -408,6 +433,15 @@ async function toonInstelling(sleutel) {
       catch (err) { toonFouten(form, err.velden); melding(err.bericht, true); throw err; }
     }).catch(() => {});
   });
+}
+
+function rondeRij(r) {
+  return `<div class="ronde">
+    <label><span>Laatste besteldag</span><input type="date" data-r="tot" value="${esc(r.tot || '')}"></label>
+    <label><span>Levering aan huis</span><input type="text" data-r="leveren" maxlength="200" value="${esc(r.leveren || '')}" placeholder="Bv. ten laatste 20 december"></label>
+    <label><span>Afhalen</span><input type="text" data-r="afhalen" maxlength="200" value="${esc(r.afhalen || '')}" placeholder="Bv. 19 december tussen 16u en 19u"></label>
+    <button type="button" class="btn gevaar klein" data-ronde-weg aria-label="Ronde verwijderen">Verwijderen</button>
+  </div>`;
 }
 
 // =========================== VIDEO ===========================

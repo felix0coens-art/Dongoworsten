@@ -85,6 +85,27 @@ function postcodes(v, f) {
   return lijst;
 }
 
+/** Leverrondes: oplopende laatste besteldagen; alleen de laatste ronde mag zonder einddatum. */
+function rondes(v, fouten) {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.length > 20) { fouten.rondes = 'Maximaal 20 leverrondes.'; return []; }
+  const uit = [];
+  v.forEach((r, i) => {
+    const f = {};
+    const tot = typeof r?.tot === 'string' ? r.tot.trim() : '';
+    const geldig = tot === '' || (/^\d{4}-\d{2}-\d{2}$/.test(tot) && !Number.isNaN(Date.parse(`${tot}T00:00:00Z`)));
+    const ronde = { tot: geldig ? tot : '', leveren: tekst(r?.leveren, 'leveren', f, { max: 200 }), afhalen: tekst(r?.afhalen, 'afhalen', f, { max: 200 }) };
+    const nr = `Ronde ${i + 1}`;
+    if (!geldig) fouten.rondes = `${nr}: ongeldige datum.`;
+    else if (Object.keys(f).length) fouten.rondes = `${nr}: tekst is te lang (maximaal 200 tekens).`;
+    else if (!ronde.leveren && !ronde.afhalen) fouten.rondes = `${nr}: vul in wanneer er geleverd of afgehaald wordt.`;
+    else if (!tot && i < v.length - 1) fouten.rondes = `${nr}: alleen de laatste ronde mag zonder laatste besteldag.`;
+    else if (tot && uit.length && uit[uit.length - 1].tot >= tot) fouten.rondes = `${nr}: de laatste besteldag moet na die van de vorige ronde liggen.`;
+    uit.push(ronde);
+  });
+  return uit;
+}
+
 const INSTELLINGEN = {
   levering(w) {
     const f = {};
@@ -99,6 +120,7 @@ const INSTELLINGEN = {
       afhaal_adres: tekst(w.afhaal_adres, 'afhaal_adres', f, { max: 300 }),
       afhaal_info: tekst(w.afhaal_info, 'afhaal_info', f, { max: 1000 }),
       bestellen_vanaf: tijdstip(w.bestellen_vanaf, 'bestellen_vanaf', f),
+      rondes: rondes(w.rondes, f),
     };
     if (!uit.leveren_aan && !uit.afhalen_aan) f.afhalen_aan = 'Zet leveren of afhalen aan, anders kan niemand bestellen.';
     if (uit.afhalen_aan && !uit.afhaal_adres) f.afhaal_adres = 'Vul het afhaaladres in.';
