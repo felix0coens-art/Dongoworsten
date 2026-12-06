@@ -29,7 +29,7 @@ export const onRequestPost = ({ request, env }) =>
 
     const producten = await productenVoorMandje(env.DB, regels.map((r) => r.id));
     const r = rekenMandje({ regels, producten, levering: body.levering, postcode: klant.postcode || null, instelling: levering });
-    if (Object.keys(r.problemen).length) return json({ fout: 'Je mandje is intussen veranderd. Kijk het even na.', problemen: r.problemen, mandje: r }, 409);
+    if (Object.keys(r.problemen).length) return json({ fout: Object.values(r.problemen)[0], problemen: r.problemen, mandje: r }, 409);
     const test = testmodus(env);
     if (!test && !env.MOLLIE_API_KEY) return fout(503, 'Online betalen is nog niet ingesteld. Probeer het later opnieuw.');
 

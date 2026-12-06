@@ -119,7 +119,8 @@ function render() {
         <p class="let-op">Omdat het om bederfelijke voeding gaat, heb je geen herroepingsrecht.</p>
         ${winkel.testmodus ? '<p class="foutblok">Testmodus: je bestelling wordt geregistreerd, maar je betaalt niets en er wordt niets geleverd.</p>' : ''}
         ${winkel.bestellen_open ? '' : `<p class="foutblok">Bestellen kan vanaf ${esc(wanneer(winkel.levering.bestellen_vanaf))}. Je mandje blijft bewaard.</p>`}
-        <button class="btn betaal" type="submit" id="betaal" ${winkel.bestellen_open ? '' : 'disabled'}>${winkel.testmodus ? 'Testbestelling plaatsen' : 'Betalen'}</button>
+        ${Object.keys(berekening.problemen).length && winkel.bestellen_open ? '<p class="let-op">Los eerst het probleem hierboven op om te kunnen bestellen.</p>' : ''}
+        <button class="btn betaal" type="submit" id="betaal" ${winkel.bestellen_open && !Object.keys(berekening.problemen).length ? '' : 'disabled'}>${winkel.testmodus ? 'Testbestelling plaatsen' : 'Betalen'}</button>
         ${winkel.testmodus ? '' : '<p class="let-op">Je betaalt veilig via Mollie, met Bancontact of kaart.</p>'}
       </div>
     </aside>
@@ -232,7 +233,10 @@ kassa.addEventListener('submit', async (e) => {
   } catch (err) {
     knop.disabled = false;
     knop.textContent = winkel.testmodus ? 'Testbestelling plaatsen' : 'Betalen';
-    if (err.problemen) { await herreken({ direct: true }); return toonFouten({ levering: err.bericht }); }
+    if (err.problemen) {
+      await herreken({ direct: true });
+      return kassa.querySelector('.kassa-zij .blok')?.insertAdjacentHTML('beforeend', `<p class="foutblok">${esc(err.bericht)}</p>`);
+    }
     toonFouten(err.velden || {});
     if (!err.velden) kassa.querySelector('.kassa-zij .blok')?.insertAdjacentHTML('beforeend', `<p class="foutblok">${esc(err.bericht)}</p>`);
   }
