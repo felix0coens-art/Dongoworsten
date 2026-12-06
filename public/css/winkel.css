@@ -316,3 +316,11 @@ img { max-width: 100%; display: block; }
 /* aankondiging bovenaan (bv. wanneer bestellen opengaat) */
 .aankondiging { background: var(--pink); border-bottom: var(--line); font-weight: 700; text-align: center; }
 .aankondiging .wrap { padding-block: 10px; }
+
+/* samenwerking (vlees) */
+.partner { border-top: var(--line); background: var(--paper); }
+.partner-in { display: flex; align-items: center; gap: 20px; padding-block: 28px; }
+.partner img { width: 96px; height: 96px; border-radius: 18px; flex: none; }
+.partner p { display: grid; gap: 4px; }
+.partner strong { font-size: clamp(22px, 3vw, 32px); line-height: 1.1; letter-spacing: -0.01em; }
+@media (max-width: 520px) { .partner img { width: 72px; height: 72px; border-radius: 14px; } .partner-in { gap: 14px; } }
