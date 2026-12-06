@@ -47,7 +47,6 @@ function strookHtml(l) {
     l.leveren_aan && l.gratis_vanaf_cent !== null && l.leverkost_cent && `Gratis levering vanaf ${euro(l.gratis_vanaf_cent)}`,
     l.afhalen_aan && 'Afhalen kan ook',
     'Betalen met Bancontact',
-    'Kleine reeksen: op is op',
   ].filter(Boolean).map((t) => `<li>${esc(t)}</li>`).join('');
 }
 
