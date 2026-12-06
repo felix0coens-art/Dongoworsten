@@ -76,13 +76,9 @@ export function snelkeuze(levering) {
   const standaard = pakken.includes(levering?.snelkeuze_standaard) ? levering.snelkeuze_standaard : pakken[Math.min(1, pakken.length - 1)];
   return { pakken, standaard };
 }
-/** Hoeveel worsten in één pak ("pak van 2" → 2), of null als dat niet in de eenheid staat. */
-export const stuksPerPak = (eenheid) => { const m = String(eenheid || '').match(/(\d+)/); return m ? Number(m[1]) : null; };
-/** "4 worsten" (2 pakken van 2), of "2 pakken" als de eenheid geen aantal noemt. */
+/** "1 pak" / "3 pakken" (kort: "3"). We tellen in pakken, zoals het verpakt wordt. */
 export function aantalTekst(pakken, eenheid, { kort = false } = {}) {
-  const per = stuksPerPak(eenheid);
-  if (per) return kort ? String(pakken * per) : `${pakken * per} worsten`;
-  return kort ? `${pakken}×` : `${pakken} ${pakken === 1 ? 'pak' : 'pakken'}`;
+  return kort ? String(pakken) : `${pakken} ${pakken === 1 ? 'pak' : 'pakken'}`;
 }
 
 export function productKaart(p, keuze = snelkeuze()) {
@@ -107,9 +103,8 @@ export function productKaart(p, keuze = snelkeuze()) {
 
 /** Aantal-knoppen + "In mandje" met de prijs. Werkt via de klik-afhandeling in startPagina. */
 function snelKnoppen(p, { pakken, standaard }) {
-  const per = stuksPerPak(p.eenheid);
   return `<div class="snel" data-snel>
-    <p class="snel-label">${per ? 'Aantal worsten' : 'Aantal pakken'}</p>
+    <p class="snel-label">Aantal pakken</p>
     <div class="snel-keuzes" role="group" aria-label="Aantal ${esc(p.naam)}">
       ${pakken.map((n) => `<button type="button" class="snel-keuze" data-pakken="${n}" aria-pressed="${n === standaard}" aria-label="${esc(aantalTekst(n, p.eenheid))}">${esc(aantalTekst(n, p.eenheid, { kort: true }))}</button>`).join('')}
     </div>
@@ -174,7 +169,7 @@ export async function startPagina() {
     e.preventDefault();
     const n = Math.max(1, Number(b.dataset.aantal) || 1);
     mandje.voegToe(Number(b.dataset.add), n);
-    melding(`${esc(n > 1 ? `${aantalTekst(n, b.dataset.eenheid)} ${b.dataset.naam}` : b.dataset.naam)} in je mandje. <a href="/mandje">Naar mandje</a>`);
+    melding(`${esc(`${aantalTekst(n, b.dataset.eenheid)} ${b.dataset.naam}`)} in je mandje. <a href="/mandje">Naar mandje</a>`);
   });
 
   try {

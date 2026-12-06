@@ -342,7 +342,7 @@ async function toonInstelling(sleutel) {
           ${veld('afhaal_info', 'Wanneer kan men afhalen?', tekstVak('afhaal_info', w.afhaal_info, 'placeholder="Bv. op zaterdag tussen 10 en 12 uur, na afspraak."'))}
         </fieldset>
         <fieldset><legend>Snelkeuze aantallen</legend>
-          <p class="hulp">De knoppen bij elke worst om met één tik meer pakken te bestellen. Een pak van 2 met "1, 2, 3, 5" toont als 2 · 4 · 6 · 10 worsten.</p>
+          <p class="hulp">De knoppen bij elke worst om met één tik meer pakken te bestellen. Bv. "1, 2, 3, 5" toont knoppen voor 1, 2, 3 en 5 pakken.</p>
           <div class="rij2">
             ${veld('snelkeuze_pakken', 'Aantallen (in pakken)', tekstInvoer('snelkeuze_pakken', (w.snelkeuze_pakken?.length ? w.snelkeuze_pakken : [1, 2, 3, 5]).join(', ')), 'Gescheiden door komma\'s, maximaal 6.')}
             ${veld('snelkeuze_standaard', 'Standaard gekozen (in pakken)', `<input type="number" min="1" max="50" id="v-snel-standaard" name="snel_standaard" value="${w.snelkeuze_standaard ?? 2}">`, 'Dit aantal staat al aangeduid als iemand de site opent.')}

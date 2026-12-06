@@ -1,5 +1,5 @@
 // Productpagina: /worst/<slug>. Ingrediënten en allergenen staan zichtbaar vóór de knop om te kopen.
-import { api, winkelInfo, startPagina, productKaart, snelkeuze, aantalTekst, stuksPerPak, mandje, melding, esc, euro, metVet, tekstNaarHtml } from './winkel.js';
+import { api, winkelInfo, startPagina, productKaart, snelkeuze, aantalTekst, mandje, melding, esc, euro, metVet, tekstNaarHtml } from './winkel.js';
 
 startPagina();
 const doel = document.getElementById('product');
@@ -50,7 +50,7 @@ function render(p, winkel, anderen) {
         ${allergeenBlok(p, namen)}
         ${p.op_voorraad ? `
         <form class="order" id="bestel">
-          <p class="snel-label">${stuksPerPak(p.eenheid) ? 'Hoeveel worsten?' : 'Hoeveel pakken?'}</p>
+          <p class="snel-label">Hoeveel pakken?</p>
           <div class="snel-keuzes groot" role="group" aria-label="Aantal">
             ${keuze.pakken.map((n) => `<button type="button" class="snel-keuze" data-pakken="${n}" aria-pressed="${n === keuze.standaard}">${esc(aantalTekst(n, p.eenheid))}</button>`).join('')}
           </div>
@@ -62,7 +62,6 @@ function render(p, winkel, anderen) {
             </div>
             <button class="btn" type="submit" id="in-mandje">In mijn mandje · ${euro(p.prijs_cent * keuze.standaard)}</button>
           </div>
-          <p class="hulp-pak" id="pak-uitleg">${esc(aantalTekst(keuze.standaard, p.eenheid))}${stuksPerPak(p.eenheid) ? ` · ${keuze.standaard} ${keuze.standaard === 1 ? 'pak' : 'pakken'}` : ''}</p>
         </form>` : '<p class="foutblok">Deze worst is uitverkocht. Kijk binnenkort opnieuw.</p>'}
         <ul class="facts">
           ${p.op_voorraad ? `<li class="stock">${p.bijna_op ? 'Bijna op: nog een paar in de vriezer' : 'Op voorraad'}</li>` : ''}
@@ -110,12 +109,10 @@ function render(p, winkel, anderen) {
   if (form) {
     const veld = document.getElementById('aantal');
     const knop = document.getElementById('in-mandje');
-    const uitleg = document.getElementById('pak-uitleg');
     const zet = (v) => {
       const n = Math.max(1, Math.min(50, Number.isFinite(v) ? v : 1));
       veld.value = n;
       knop.textContent = `In mijn mandje · ${euro(p.prijs_cent * n)}`;
-      uitleg.textContent = aantalTekst(n, p.eenheid) + (stuksPerPak(p.eenheid) ? ` · ${n} ${n === 1 ? 'pak' : 'pakken'}` : '');
       form.querySelectorAll('.snel-keuze').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.pakken) === n)));
     };
     form.querySelectorAll('.snel-keuze').forEach((x) => { x.onclick = () => zet(Number(x.dataset.pakken)); });
