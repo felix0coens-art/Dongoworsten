@@ -94,7 +94,7 @@ function toonVideo(bron) {
   v.preload = 'none'; // pas laden als hij bijna in beeld is
   kader.replaceChildren(v);
   blok.hidden = false;
-  document.getElementById('assortiment')?.classList.add('met-video');
+  document.getElementById('verhaal-fotos')?.classList.add('met-video');
 
   let geladen = false;
   const laad = () => { if (!geladen) { geladen = true; v.src = bron; v.preload = 'auto'; } };
@@ -116,5 +116,5 @@ function toonVideo(bron) {
     new IntersectionObserver((items) => items.forEach((i) => (i.isIntersecting ? speel() : v.pause())), { threshold: 0.25 }).observe(v);
   } else { laad(); speel(); }
   // Kan de browser het bestand niet afspelen, verberg dan het blok.
-  v.addEventListener('error', () => { blok.hidden = true; document.getElementById('assortiment')?.classList.remove('met-video'); });
+  v.addEventListener('error', () => { blok.hidden = true; document.getElementById('verhaal-fotos')?.classList.remove('met-video'); });
 }
