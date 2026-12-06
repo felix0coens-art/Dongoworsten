@@ -395,7 +395,8 @@ async function toonInstelling(sleutel) {
     },
   };
   const v = vormen[sleutel];
-  app.innerHTML = `<div class="kop"><h1>${v.titel}</h1><p>${v.uitleg}</p></div><form id="formulier" novalidate>${v.html}</form>${bewaarBalk('Bewaren')}`;
+  app.innerHTML = `<div class="kop"><h1>${v.titel}</h1><p>${v.uitleg}</p></div>${sleutel === 'teksten' ? videoBlokHtml() : ''}<form id="formulier" novalidate>${v.html}</form>${bewaarBalk('Bewaren')}`;
+  if (sleutel === 'teksten') startVideoBlok();
   const form = document.getElementById('formulier');
   volgWijzigingen(form);
   form.addEventListener('submit', (e) => {
@@ -406,6 +407,54 @@ async function toonInstelling(sleutel) {
       try { await api(`/api/beheer/instellingen/${sleutel}`, { methode: 'PUT', body: uit }); toonFouten(form, {}); melding('Bewaard'); }
       catch (err) { toonFouten(form, err.velden); melding(err.bericht, true); throw err; }
     }).catch(() => {});
+  });
+}
+
+// =========================== VIDEO ===========================
+function videoBlokHtml() {
+  return `<fieldset style="margin-bottom:20px" id="video-beheer"><legend>Video op de startpagina</legend>
+    <p class="hulp">Een staande video, die automatisch en zonder geluid speelt onder het assortiment. MP4 werkt overal het best (iPhone: Instellingen → Camera → Formaten → "Meest compatibel"). Maximaal 95 MB; een korte clip van 10 à 20 seconden is ideaal.</p>
+    <div id="video-nu" class="hulp">Even kijken…</div>
+    <label class="oplaad" style="aspect-ratio:auto;padding:18px"><span>+ Video kiezen en opladen<small>MP4, MOV of WebM</small></span><input type="file" accept="video/mp4,video/quicktime,video/webm" id="video-invoer"></label>
+    <progress id="video-voortgang" max="100" value="0" hidden style="width:100%"></progress>
+  </fieldset>`;
+}
+
+async function startVideoBlok() {
+  const nu = document.getElementById('video-nu');
+  const toon = async () => {
+    let video = null;
+    try { video = (await (await fetch('/api/winkel', { cache: 'no-store' })).json()).video; } catch { /* niets */ }
+    nu.innerHTML = video
+      ? `<video src="${esc(video)}" muted loop playsinline autoplay style="width:160px;aspect-ratio:9/16;object-fit:cover;border:2px solid var(--ink);border-radius:12px;display:block;margin-bottom:8px"></video>
+         <button type="button" class="btn gevaar klein" id="video-weg">Video verwijderen</button>`
+      : 'Er staat nog geen video op de startpagina.';
+    document.getElementById('video-weg')?.addEventListener('click', async (e) => {
+      if (e.target.dataset.zeker !== '1') { e.target.dataset.zeker = '1'; e.target.textContent = 'Zeker verwijderen?'; return; }
+      try { await api('/api/beheer/video', { methode: 'DELETE' }); melding('Video verwijderd'); toon(); } catch (err) { melding(err.bericht, true); }
+    });
+  };
+  toon();
+  document.getElementById('video-invoer').addEventListener('change', (e) => {
+    const bestand = e.target.files[0];
+    if (!bestand) return;
+    if (bestand.size > 95 * 1024 * 1024) { melding('De video is te groot (maximaal 95 MB). Maak hem korter of kleiner.', true); e.target.value = ''; return; }
+    const balk = document.getElementById('video-voortgang');
+    balk.hidden = false; balk.value = 0;
+    // XMLHttpRequest om de voortgang te kunnen tonen.
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/beheer/video');
+    xhr.setRequestHeader('content-type', bestand.type || 'application/octet-stream');
+    xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) balk.value = Math.round((ev.loaded / ev.total) * 100); };
+    xhr.onload = () => {
+      balk.hidden = true; e.target.value = '';
+      let d = {}; try { d = JSON.parse(xhr.responseText); } catch { /* leeg */ }
+      if (xhr.status >= 200 && xhr.status < 300) { melding('Video opgeladen. Hij staat nu op de startpagina.'); toon(); }
+      else melding(d.fout || 'Opladen mislukt.', true);
+    };
+    xhr.onerror = () => { balk.hidden = true; melding('Geen verbinding. Probeer opnieuw.', true); };
+    melding('Video opladen…');
+    xhr.send(bestand);
   });
 }
 

@@ -29,6 +29,8 @@ import * as producten from './routes/api/producten/index.js';
 import * as product from './routes/api/producten/[slug].js';
 import * as winkel from './routes/api/winkel.js';
 import * as fotos from './routes/fotos/[[pad]].js';
+import * as video from './routes/video.js';
+import * as beheerVideo from './routes/api/beheer/video.js';
 
 // [patroon, module]. ":naam" is één padstuk, "*naam" de rest van het pad.
 const ROUTES = [
@@ -55,6 +57,8 @@ const ROUTES = [
   ['/api/producten/:slug', product],
   ['/api/winkel', winkel],
   ['/fotos/*pad', fotos],
+  ['/video/:naam', video],
+  ['/api/beheer/video', beheerVideo],
 ].map(([patroon, module]) => [maakMatcher(patroon), module]);
 
 function maakMatcher(patroon) {
@@ -149,7 +153,7 @@ export default {
     if (pad === '/beheer' || pad.startsWith('/beheer/')) {
       return beheerPaginaPoort.onRequest(maakContext(request, env, ctx, {}, data, () => env.ASSETS.fetch(request)));
     }
-    if (pad.startsWith('/api/') || pad.startsWith('/fotos/')) return api(request, env, ctx, pad, data);
+    if (pad.startsWith('/api/') || pad.startsWith('/fotos/') || pad.startsWith('/video/')) return api(request, env, ctx, pad, data);
 
     // Productpagina's: /worst/<slug> toont altijd dezelfde pagina; die haalt het product zelf op.
     // De server zet er wel titel, beschrijving, voorvertoning en productgegevens in.

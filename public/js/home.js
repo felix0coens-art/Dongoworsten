@@ -59,6 +59,14 @@ function strookHtml(l) {
     document.getElementById('verhaal-tekst').innerHTML = verhaalHtml(teksten?.verhaal_tekst);
     document.getElementById('levering-blok').innerHTML = leveringHtml(levering);
     document.getElementById('strip').innerHTML = strookHtml(levering);
+    // Video: automatisch, zonder geluid, in een lus. Met "minder beweging" niet automatisch.
+    const info = await winkelInfo();
+    if (info.video) {
+      const rustig = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.getElementById('video-kader').innerHTML =
+        `<video src="${esc(info.video)}" muted loop playsinline preload="${rustig ? 'metadata' : 'auto'}" ${rustig ? 'controls' : 'autoplay'} aria-label="Worsten die aan het bakken zijn"></video>`;
+      document.getElementById('video').hidden = false;
+    }
   } catch { /* standaardteksten blijven staan */ }
 
   const grid = document.getElementById('product-grid');
