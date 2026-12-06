@@ -14,7 +14,7 @@ function galerij(p) {
   const andere = paar ? p.fotos.filter((f) => f !== paar.gebakken && f !== paar.rauw) : p.fotos;
   const eerste = andere[0];
   const duimen = [
-    ...(paar ? [{ sleutel: 'paar', f: paar.gebakken, label: 'Gebakken en rauw' }] : []),
+    ...(paar ? [{ sleutel: 'gebakken', f: paar.gebakken, label: 'Gebakken' }, { sleutel: 'rauw', f: paar.rauw, label: 'Rauw' }] : []),
     ...andere.map((f, i) => ({ sleutel: String(i), f, label: `Foto ${i + 1}` })),
   ];
   return `<div class="gallery">
@@ -22,9 +22,6 @@ function galerij(p) {
       ${paar ? wisselHtml(paar, p, { sizes: GROOT, eager: true }) : ''}
       <div class="los" ${paar ? 'hidden' : ''}>${eerste ? fotoPicture(eerste, { alt: eerste.alt || p.naam, sizes: GROOT, eager: !paar }) : ''}</div>
     </figure>
-    ${paar ? `<div class="schakel" role="group" aria-label="Toon de worst">
-      <button type="button" data-toon="gebakken" aria-pressed="true">Gebakken</button><button type="button" data-toon="rauw" aria-pressed="false">Rauw</button>
-    </div>` : ''}
     ${duimen.length > 1 ? `<div class="thumbs" role="group" aria-label="Foto's">${duimen.map((d, i) => `
       <button type="button" data-foto="${d.sleutel}" aria-label="${esc(d.label)}" aria-current="${i === 0}"><div class="photo has-img">${fotoPicture(d.f, { alt: '', sizes: '120px' })}</div></button>`).join('')}</div>` : ''}
   </div>`;
@@ -115,20 +112,17 @@ function render(p, winkel, anderen) {
   const paar = fotoPaar(p);
   const andere = paar ? p.fotos.filter((f) => f !== paar.gebakken && f !== paar.rauw) : p.fotos;
   const hoofd = doel.querySelector('.gallery .main');
-  const schakel = doel.querySelector('.schakel');
-  doel.querySelectorAll('[data-toon]').forEach((b) => b.addEventListener('click', () => {
-    hoofd.classList.toggle('toon-rauw', b.dataset.toon === 'rauw');
-    schakel.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  }));
   doel.querySelectorAll('[data-foto]').forEach((b) => b.addEventListener('click', () => {
     const los = hoofd.querySelector('.los');
     const wissel = hoofd.querySelector('.wissel');
-    if (b.dataset.foto === 'paar') {
-      los.hidden = true; wissel.hidden = false; if (schakel) schakel.hidden = false;
+    // Gebakken en rauw vloeien in elkaar over; een andere foto vervangt het beeld.
+    if (b.dataset.foto === 'gebakken' || b.dataset.foto === 'rauw') {
+      los.hidden = true; wissel.hidden = false;
+      hoofd.classList.toggle('toon-rauw', b.dataset.foto === 'rauw');
     } else {
       const f = andere[Number(b.dataset.foto)];
       los.innerHTML = fotoPicture(f, { alt: f.alt || p.naam, sizes: GROOT, eager: true });
-      los.hidden = false; if (wissel) wissel.hidden = true; if (schakel) schakel.hidden = true;
+      los.hidden = false; if (wissel) wissel.hidden = true;
     }
     doel.querySelectorAll('[data-foto]').forEach((x) => x.setAttribute('aria-current', String(x === b)));
   }));

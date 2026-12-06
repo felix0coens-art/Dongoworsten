@@ -402,21 +402,11 @@ img { max-width: 100%; display: block; }
 .wissel .laag img { width: 100%; height: 100%; object-fit: cover; }
 .wissel .rauw { opacity: 0; }
 .toon-rauw .wissel .rauw { opacity: 1; }
-@media (hover: hover) { .card.heeft-wissel:hover .wissel .rauw { opacity: 1; } }
+@media (hover: hover) { .card.heeft-wissel:hover .wissel .rauw { opacity: 1; } .gallery .main:hover .wissel .rauw { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .wissel .laag { transition: none; } }
 .card.heeft-wissel:hover { transform: translateY(-4px); }
-.wissel-knop { position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px 5px 8px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); font: inherit; font-size: 13px; font-weight: 800; line-height: 1; color: var(--ink); cursor: pointer; }
-.wissel-knop svg { flex: none; transition: transform .3s ease; }
-.wissel-knop .naar-gebakken, .card.toon-rauw .wissel-knop .naar-rauw { display: none; }
-.card.toon-rauw .wissel-knop .naar-gebakken { display: inline; }
-.card.toon-rauw .wissel-knop svg { transform: rotate(180deg); }
-.wissel-knop:hover { background: var(--pink); }
-@media (max-width: 560px) { .wissel-knop { left: 6px; bottom: 6px; font-size: 12px; padding: 4px 8px 4px 6px; } }
 .gallery .main { position: relative; }
 .gallery .main .los { width: 100%; height: 100%; }
-.schakel { display: inline-flex; justify-self: start; padding: 4px; border: var(--line); border-radius: 999px; background: var(--paper); }
-.schakel button { font: inherit; font-weight: 800; font-size: 17px; padding: 8px 22px; border: 0; border-radius: 999px; background: none; color: var(--ink); cursor: pointer; transition: background .3s, color .3s; }
-.schakel button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 /* de rand onder de foto valt buiten het vierkant: foto's blijven exact 1:1 */
 .card-foto .photo { aspect-ratio: auto; }
 .card-foto .photo > picture { aspect-ratio: 1; }
