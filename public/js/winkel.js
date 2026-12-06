@@ -119,6 +119,7 @@ export function productKaart(p, keuze = snelkeuze(), { eerste = false } = {}) {
           : p.fotos?.[0] ? `<div class="photo has-img">${fotoPicture(p.fotos[0], { alt: p.fotos[0].alt || p.naam, eager: eerste })}</div>` : fotoHtml(p)}
       </a>
       <div class="chips">${chips}</div>
+      ${paar ? `<div class="bolletjes" role="group" aria-label="Foto's van ${esc(p.naam)}"><button type="button" data-bol="gebakken" aria-label="Gebakken" aria-pressed="true"></button><button type="button" data-bol="rauw" aria-label="Rauw" aria-pressed="false"></button></div>` : ''}
     </div>
     <div class="body">
       <h3><a class="card-link" href="/worst/${esc(p.slug)}">${esc(p.naam)}</a></h3>
@@ -186,12 +187,48 @@ export function telLink(nr) {
   return t;
 }
 
+// ---------- gebakken/rauw op een kaart (gsm: vegen of bolletjes) ----------
+function toonOpKaart(kaart, rauw) {
+  if (!kaart) return;
+  kaart.classList.toggle('toon-rauw', rauw);
+  kaart.querySelectorAll('[data-bol]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.bol === 'rauw') === rauw)));
+}
+
+function vegenOpKaarten() {
+  let start = null;
+  let geveegd = 0;
+  document.addEventListener('touchstart', (e) => {
+    const foto = e.target.closest('.card.heeft-wissel .card-foto');
+    start = foto && e.touches.length === 1 ? { foto, x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      toonOpKaart(start.foto.closest('.card'), dx < 0);
+      geveegd = Date.now();
+    }
+    start = null;
+  }, { passive: true });
+  // Na een veeg geen klik doorlaten naar de productpagina.
+  document.addEventListener('click', (e) => {
+    if (Date.now() - geveegd < 350 && e.target.closest('.card-foto')) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+}
+
 // ---------- start: kop en voet ----------
 export async function startPagina() {
   toonAantal();
   document.getElementById('cart-btn')?.classList.remove('bump');
 
+  vegenOpKaarten();
+
   document.addEventListener('click', (e) => {
+    // Bolletjes onder de foto: gebakken of rauw tonen.
+    const bol = e.target.closest('[data-bol]');
+    if (bol) { toonOpKaart(bol.closest('.card'), bol.dataset.bol === 'rauw'); return; }
     // Aantal kiezen: knop oplichten en de prijs op "In mandje" aanpassen.
     const k = e.target.closest('[data-snel] .snel-keuze');
     if (k) {

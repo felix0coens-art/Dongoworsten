@@ -404,6 +404,14 @@ img { max-width: 100%; display: block; }
 .toon-rauw .wissel .rauw { opacity: 1; }
 @media (hover: hover) { .card.heeft-wissel:hover .wissel .rauw { opacity: 1; } .gallery .main:hover .wissel .rauw { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .wissel .laag { transition: none; } }
+.card .wissel { touch-action: pan-y; }
+.bolletjes { display: none; }
+@media (hover: none) {
+  .bolletjes { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 2px; }
+  .bolletjes button { width: 26px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+  .bolletjes button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--ink); background: var(--paper); transition: background .2s, transform .2s; }
+  .bolletjes button[aria-pressed="true"]::before { background: var(--pink); transform: scale(1.15); }
+}
 .card.heeft-wissel:hover { transform: translateY(-4px); }
 .gallery .main { position: relative; }
 .gallery .main .los { width: 100%; height: 100%; }
