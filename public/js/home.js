@@ -61,12 +61,7 @@ function strookHtml(l) {
     document.getElementById('strip').innerHTML = strookHtml(levering);
     // Video: automatisch, zonder geluid, in een lus. Met "minder beweging" niet automatisch.
     const info = await winkelInfo();
-    if (info.video) {
-      const rustig = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      document.getElementById('video-kader').innerHTML =
-        `<video src="${esc(info.video)}" muted loop playsinline preload="${rustig ? 'metadata' : 'auto'}" ${rustig ? 'controls' : 'autoplay'} aria-label="Worsten die aan het bakken zijn"></video>`;
-      document.getElementById('video').hidden = false;
-    }
+    if (info.video) toonVideo(info.video);
   } catch { /* standaardteksten blijven staan */ }
 
   const grid = document.getElementById('product-grid');
@@ -79,3 +74,32 @@ function strookHtml(l) {
     grid.innerHTML = `<p class="foutblok" style="grid-column:1/-1">${esc(e.bericht || 'De worsten konden niet geladen worden.')} Herlaad de pagina.</p>`;
   }
 })();
+
+// De video met code aanmaken (niet via HTML-tekst): Safari op de iPhone start alleen automatisch
+// als "muted" en "playsInline" als eigenschap gezet zijn vóór de bron geladen wordt.
+function toonVideo(bron) {
+  const blok = document.getElementById('video');
+  const kader = document.getElementById('video-kader');
+  const v = document.createElement('video');
+  const rustig = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  v.muted = true; v.defaultMuted = true; v.setAttribute('muted', '');
+  v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+  v.loop = true;
+  v.preload = 'auto';
+  v.setAttribute('aria-label', 'Worsten die aan het bakken zijn');
+  v.src = bron;
+  kader.replaceChildren(v);
+  blok.hidden = false;
+
+  // Lukt automatisch afspelen niet (energiebesparing op de iPhone, minder beweging), toon dan de bediening.
+  const metKnop = () => { v.controls = true; };
+  const speel = () => v.play().catch(metKnop);
+  if (rustig) { metKnop(); return; }
+  v.autoplay = true;
+  // Afspelen zodra de video in beeld komt; pauzeren als hij uit beeld is (spaart batterij en data).
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((items) => items.forEach((i) => (i.isIntersecting ? speel() : v.pause())), { threshold: 0.25 }).observe(v);
+  } else speel();
+  // Kan de browser het bestand niet afspelen (bv. HEVC in Chrome op Windows), verberg dan het blok.
+  v.addEventListener('error', () => { blok.hidden = true; });
+}
