@@ -28,9 +28,9 @@ function verhaalHtml(tekst) {
 }
 
 // Twee gelijke kaarten (aan huis / afhalen), elk met dezelfde opbouw: soort, prijs, wanneer, uitleg.
-// "Wanneer" komt uit de leverrondes: per ronde de besteldatum en het moment voor die leverwijze.
+// "Wanneer" komt uit de leverrondes: alleen de ronde die nu loopt (latere rondes blijven verborgen tot ze beginnen).
 function wanneerLijst(rondes, wijze) {
-  const rijen = komendeRondes(rondes)
+  const rijen = komendeRondes(rondes).slice(0, 1)
     .map((r) => ({ r, moment: wanneerVoorWijze(r, wijze) }))
     .filter((x) => x.moment);
   if (!rijen.length) return '';

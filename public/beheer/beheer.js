@@ -349,7 +349,7 @@ async function toonInstelling(sleutel) {
           </div>
         </fieldset>
         <fieldset id="rondes-blok"><legend>Leverrondes</legend>
-          <p class="hulp">Tot wanneer moet men bestellen, en wanneer wordt er dan geleverd of afgehaald? De site toont dit bovenaan, bij levering en in het mandje; het staat ook in de bevestigingsmail. Een ronde verdwijnt vanzelf van de site na de laatste besteldag. Laat bij de laatste ronde de datum leeg als ze geen einde heeft.</p>
+          <p class="hulp">Tot wanneer moet men bestellen, en wanneer wordt er dan geleverd of afgehaald? De site toont dit bovenaan, bij levering en in het mandje; het staat ook in de bevestigingsmail. De site toont alleen de ronde die nu loopt; de volgende ronde verschijnt vanzelf de dag na de laatste besteldag. Laat bij de laatste ronde de datum leeg als ze geen einde heeft.</p>
           <div class="veld" data-veld="rondes">
             <div id="rondes">${(w.rondes?.length ? w.rondes : []).map(rondeRij).join('')}</div>
             <button type="button" class="btn wit klein" id="ronde-erbij">+ Ronde toevoegen</button>
