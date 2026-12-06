@@ -50,7 +50,7 @@ export async function startpagina(request, env, pagina) {
   return herschrijf(pagina, {
     titel,
     beschrijving,
-    kop: kopHtml({ titel, beschrijving, url: `${basis}/`, beeld: `${basis}/foto/grill.jpg`, extra: jsonLd(organisatie) }),
+    kop: kopHtml({ titel, beschrijving, url: `${basis}/`, beeld: `${basis}/foto/barbecue.jpg`, extra: jsonLd(organisatie) }),
   });
 }
 
@@ -62,7 +62,7 @@ export async function productpagina(request, env, pagina, slug) {
   const url = `${basis}/worst/${p.slug}`;
   const titel = `${p.naam} · Dongo Worsten`;
   const beschrijving = kort(p.korte_tekst || `${p.naam}: ambachtelijke worst van Dongo Worsten${p.eenheid ? `, ${p.eenheid.toLowerCase()}` : ''}. Diepgevroren aan huis geleverd.`);
-  const beeld = p.fotos[0] ? `${basis}${p.fotos[0].url}` : `${basis}/foto/grill.jpg`;
+  const beeld = p.fotos[0] ? `${basis}${p.fotos[0].url}` : `${basis}/foto/barbecue.jpg`;
   const opVoorraad = p.voorraad === null || p.voorraad > 0;
   const product = {
     '@context': 'https://schema.org',
@@ -94,7 +94,7 @@ export async function productpagina(request, env, pagina, slug) {
 export function gewonePagina(request, env, pagina, { titel, beschrijving }) {
   const basis = siteUrl(env, request);
   const url = `${basis}${new URL(request.url).pathname}`;
-  return herschrijf(pagina, { titel, beschrijving, kop: kopHtml({ titel, beschrijving, url, beeld: `${basis}/foto/grill.jpg` }) });
+  return herschrijf(pagina, { titel, beschrijving, kop: kopHtml({ titel, beschrijving, url, beeld: `${basis}/foto/barbecue.jpg` }) });
 }
 
 export function robots(request, env) {
