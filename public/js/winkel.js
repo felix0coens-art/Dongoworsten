@@ -119,7 +119,7 @@ export function productKaart(p, keuze = snelkeuze(), { eerste = false } = {}) {
           : p.fotos?.[0] ? `<div class="photo has-img">${fotoPicture(p.fotos[0], { alt: p.fotos[0].alt || p.naam, eager: eerste })}</div>` : fotoHtml(p)}
       </a>
       <div class="chips">${chips}</div>
-      ${paar ? `<button type="button" class="wissel-knop" data-wissel-knop aria-pressed="false" aria-label="Toon ${esc(p.naam)} rauw"><span class="g">Gebakken</span><span class="r">Rauw</span></button>` : ''}
+      ${paar ? `<button type="button" class="wissel-knop" data-wissel-knop aria-pressed="false" aria-label="Toon ${esc(p.naam)} rauw"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="naar-rauw">Bekijk rauw</span><span class="naar-gebakken">Bekijk gebakken</span></button>` : ''}
     </div>
     <div class="body">
       <h3><a class="card-link" href="/worst/${esc(p.slug)}">${esc(p.naam)}</a></h3>
@@ -201,6 +201,7 @@ export async function startPagina() {
       const rauw = !kaart.classList.contains('toon-rauw');
       kaart.classList.toggle('toon-rauw', rauw);
       w.setAttribute('aria-pressed', String(rauw));
+      w.setAttribute('aria-label', w.getAttribute('aria-label').replace(rauw ? / rauw$/ : / gebakken$/, rauw ? ' gebakken' : ' rauw'));
       return;
     }
     // Aantal kiezen: knop oplichten en de prijs op "In mandje" aanpassen.

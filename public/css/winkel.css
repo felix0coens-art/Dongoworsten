@@ -405,12 +405,13 @@ img { max-width: 100%; display: block; }
 @media (hover: hover) { .card.heeft-wissel:hover .wissel .rauw { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .wissel .laag { transition: none; } }
 .card.heeft-wissel:hover { transform: translateY(-4px); }
-.wissel-knop { position: absolute; right: 10px; bottom: 10px; display: inline-flex; padding: 3px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; color: var(--ink); }
-.wissel-knop span { padding: 4px 9px; border-radius: 999px; transition: background .3s, color .3s; }
-.wissel-knop .g, .card.toon-rauw .wissel-knop .r { background: var(--ink); color: var(--paper); }
-.card.toon-rauw .wissel-knop .g { background: none; color: var(--ink); }
-@media (hover: hover) { .card.heeft-wissel:hover .wissel-knop .r { background: var(--ink); color: var(--paper); } .card.heeft-wissel:hover .wissel-knop .g { background: none; color: var(--ink); } }
-@media (max-width: 560px) { .wissel-knop { right: 6px; bottom: 6px; font-size: 11px; } .wissel-knop span { padding: 3px 6px; } }
+.wissel-knop { position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px 5px 8px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); font: inherit; font-size: 13px; font-weight: 800; line-height: 1; color: var(--ink); cursor: pointer; }
+.wissel-knop svg { flex: none; transition: transform .3s ease; }
+.wissel-knop .naar-gebakken, .card.toon-rauw .wissel-knop .naar-rauw { display: none; }
+.card.toon-rauw .wissel-knop .naar-gebakken { display: inline; }
+.card.toon-rauw .wissel-knop svg { transform: rotate(180deg); }
+.wissel-knop:hover { background: var(--pink); }
+@media (max-width: 560px) { .wissel-knop { left: 6px; bottom: 6px; font-size: 12px; padding: 4px 8px 4px 6px; } }
 .gallery .main { position: relative; }
 .gallery .main .los { width: 100%; height: 100%; }
 .schakel { display: inline-flex; justify-self: start; padding: 4px; border: var(--line); border-radius: 999px; background: var(--paper); }
