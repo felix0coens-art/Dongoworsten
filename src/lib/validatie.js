@@ -85,6 +85,14 @@ function postcodes(v, f) {
   return lijst;
 }
 
+/** Instagram: "@naam", "naam" of een instagram.com-link → alleen de naam. */
+function instagramNaam(v, fouten) {
+  let s = tekst(v, 'instagram', fouten, { max: 200 });
+  s = s.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
+  if (s && !/^[A-Za-z0-9._]{1,30}$/.test(s)) { fouten.instagram = 'Vul je Instagram-naam in, bv. @dongoworsten.'; return ''; }
+  return s;
+}
+
 /** Aantallen (in pakken) voor de snelkeuze-knoppen: 1 tot 6 verschillende getallen van 1 tot 50, oplopend. */
 function snelPakken(v, fouten) {
   if (v === undefined || v === null) return [];
@@ -147,6 +155,7 @@ const INSTELLINGEN = {
       email: tekst(w.email, 'email', f, { max: 200 }),
       telefoon: tekst(w.telefoon, 'telefoon', f, { max: 40 }),
       btw_procent: geheel(w.btw_procent, 'btw_procent', f, { min: 0, max: 21 }),
+      instagram: instagramNaam(w.instagram, f),
     };
     if (uit.ondernemingsnummer && !/^[01]\d{3}\.?\d{3}\.?\d{3}$/.test(uit.ondernemingsnummer.replace(/\s/g, ''))) {
       f.ondernemingsnummer = 'Gebruik de vorm 1234.567.890.';

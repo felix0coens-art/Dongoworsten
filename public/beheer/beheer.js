@@ -421,11 +421,12 @@ async function toonInstelling(sleutel) {
           <div class="rij2">
             ${veld('email', 'E-mailadres', `<input type="email" id="v-email" name="email" value="${esc(w.email)}">`, 'Hierop komen ook de bestelmeldingen.')}
             ${veld('telefoon', 'Telefoon', `<input type="tel" id="v-telefoon" name="telefoon" value="${esc(w.telefoon)}">`)}
+            ${veld('instagram', 'Instagram', `<input type="text" id="v-instagram" name="instagram" value="${w.instagram ? '@' + esc(w.instagram) : ''}" placeholder="@dongoworsten">`, 'Je naam of de link naar je profiel. Verschijnt onderaan elke pagina.')}
           </div>
         </fieldset>`,
       lees: (f) => {
         const btw = veldNaarGeheel(f.btw.value);
-        return { uit: { naam: f.naam.value, handelsnaam: f.handelsnaam.value, ondernemingsnummer: f.ondernemingsnummer.value, adres: f.adres.value, email: f.email.value, telefoon: f.telefoon.value, btw_procent: btw }, fouten: btw === null || Number.isNaN(btw) ? { btw_procent: 'Vul een percentage in.' } : {} };
+        return { uit: { naam: f.naam.value, handelsnaam: f.handelsnaam.value, ondernemingsnummer: f.ondernemingsnummer.value, adres: f.adres.value, email: f.email.value, telefoon: f.telefoon.value, instagram: f.instagram.value, btw_procent: btw }, fouten: btw === null || Number.isNaN(btw) ? { btw_procent: 'Vul een percentage in.' } : {} };
       },
     },
   };

@@ -386,3 +386,8 @@ img { max-width: 100%; display: block; }
 .regel .meer button:hover { background: var(--sky); }
 .nog-gratis { display: grid; gap: 8px; }
 .nog-gratis .btn { justify-self: start; white-space: normal; text-align: left; }
+
+/* Instagram onderaan */
+.site-foot .insta { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 800; color: var(--ink); text-decoration: none; background: var(--pink); border: 2px solid var(--ink); border-radius: 999px; padding: 6px 14px 6px 10px; box-shadow: 0 3px 0 var(--ink); }
+.site-foot .insta:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--ink); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

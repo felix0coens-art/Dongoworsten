@@ -46,6 +46,7 @@ export async function startpagina(request, env, pagina) {
     logo: `${basis}/logo-rond.svg`,
     ...(bedrijf?.email ? { email: bedrijf.email } : {}),
     ...(bedrijf?.telefoon ? { telephone: bedrijf.telefoon } : {}),
+    ...(bedrijf?.instagram ? { sameAs: [`https://www.instagram.com/${bedrijf.instagram}/`] } : {}),
   };
   return herschrijf(pagina, {
     titel,
