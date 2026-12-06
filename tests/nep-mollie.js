@@ -35,7 +35,7 @@ http.createServer(async (req, res) => {
     const b = JSON.parse(await lees(req));
     if (!b.amount || !/^\d+\.\d{2}$/.test(b.amount.value) || !b.redirectUrl) return stuur(res, 422, { status: 422, detail: 'Ongeldig' });
     const id = 'tr_' + Math.random().toString(36).slice(2, 12);
-    const p = { resource: 'payment', id, status: 'open', amount: b.amount, description: b.description, redirectUrl: b.redirectUrl, webhookUrl: b.webhookUrl, metadata: b.metadata,
+    const p = { resource: 'payment', id, mode: 'live', status: 'open', amount: b.amount, description: b.description, redirectUrl: b.redirectUrl, webhookUrl: b.webhookUrl, metadata: b.metadata,
       _links: { checkout: { href: `http://localhost:${POORT}/checkout/${id}` } } };
     betalingen.set(id, p);
     console.log('betaling aangemaakt', id, b.amount.value, b.description);

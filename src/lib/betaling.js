@@ -14,7 +14,11 @@ export async function verwerkBetaling(env, eigenUrl, betaalId) {
   const b = await env.DB.prepare('SELECT * FROM bestellingen WHERE mollie_id = ?').bind(betaling.id).first();
   if (!b) return null;
 
-  await env.DB.prepare('UPDATE bestellingen SET mollie_status = ? WHERE id = ?').bind(betaling.status, b.id).run();
+  // Betalingen met een test-sleutel van Mollie (mode "test") markeren we als TEST:
+  // aparte factuurreeks, [TEST] in de mails, niet in de export.
+  const markering = betaling.mode === 'test' ? 'test' : betaling.status;
+  await env.DB.prepare('UPDATE bestellingen SET mollie_status = ? WHERE id = ?').bind(markering, b.id).run();
+  b.mollie_status = markering;
 
   if (betaling.status === 'paid') {
     const bedragKlopt = betaling.amount?.currency === 'EUR' && betaling.amount?.value === centNaarMollie(b.totaal_cent);
