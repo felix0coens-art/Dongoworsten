@@ -7,36 +7,24 @@ const path = require('path');
 
 const B = 110, H = 70, AF = 3; // breedte, hoogte per vlak, afloop (mm)
 
-const ICOON = {
-  salie: (x, y, r = 0, s = 1) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M0 -9 C6 -5 6 5 0 10 C-6 5 -6 -5 0 -9Z"/><path d="M0 -6 L0 12 M0 -1 L2.5 -3.5 M0 3 L-2.5 .5 M0 6.5 L2.5 4" stroke="#fff" stroke-width=".7" fill="none"/></g>`,
-  look: (x, y, r = 0, s = 1) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M0 -9 C2 -5 8 -2.5 7.5 3.5 C7 8.5 -7 8.5 -7.5 3.5 C-8 -2.5 -2 -5 0 -9Z"/><path d="M0 -7 C-2.5 -1 -2.5 5 -1.2 7.5 M0 -7 C2.5 -1 3 5 1.8 7.5" stroke="#fff" stroke-width=".6" fill="none"/></g>`,
-  peper: (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><circle r="1.5"/><circle cx="3.6" cy="1.2" r="1.35"/><circle cx="1.2" cy="3.8" r="1.4"/></g>`,
-  zaad: (x, y, r = 0, s = 1) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M-6 0 C-3.5 -3 3.5 -3 6 0 C3.5 3 -3.5 3 -6 0Z"/><path d="M-4 0 L4 0 M-3.4 -1.3 L3.4 -1.3 M-3.4 1.3 L3.4 1.3" stroke="#fff" stroke-width=".4"/></g>`,
-  kaas: (x, y, r = 0, s = 1) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M-10 3 L9 -7 L10 3 Z M-10 4.2 L10 4.2 L10 8 L-10 8 Z"/></g>`,
-  jalapeno: (x, y, r = 0, s = 1) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M-9 -1.5 C-4 -5.5 5 -4 9 1.5 C6.5 4 0 4 -8 2 Z"/><path d="M-9 -1.5 C-11 -3 -11.5 -5.5 -10.3 -7.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M-4 -2.2 C0 -3 4 -2 6 0" fill="none" stroke="#fff" stroke-width=".8" stroke-linecap="round"/></g>`,
-};
-
 const WORSTEN = [
   {
-    bestand: 'naturel', naam: 'Naturel', a: '#E95D7C', zacht: '#FBE3E9',
+    bestand: 'naturel', naam: 'Naturel', a: '#6FB3D2', zacht: '#D9EBF2',
     zin: 'De OG-Dongoworst: net iets grover gemalen en dieper gekruid dan die van de beenhouwer.',
     tip: 'Op de BBQ of in de pan',
     ingredienten: 'Varkensvlees, kruiden, look.',
-    iconen: (i) => i.salie(7, 16, -30, 1.1) + i.look(9, 60, 15) + i.peper(12, 38) + i.salie(92, 18, 40) + i.peper(88, 52, .9) + i.look(97, 64, -20, .8),
   },
   {
-    bestand: 'venkel', naam: 'Venkel', a: '#8CC4DA', zacht: '#D9EBF2',
+    bestand: 'venkel', naam: 'Venkel', a: '#7DBB6A', zacht: '#E2F0DA',
     zin: 'Met venkelzaad. Gemaakt voor een echte Italiaanse pasta.',
     tip: 'In de pasta, op de BBQ of in de pan',
     ingredienten: 'Varkensvlees, kruiden.',
-    iconen: (i) => i.zaad(7, 16, -30, 1.1) + i.zaad(12, 34, 50) + i.zaad(6, 52, -10, 1.2) + i.zaad(13, 64, 70, .8) + i.zaad(91, 17, 25) + i.zaad(96, 34, -50, .8) + i.zaad(90, 58, 10, 1.1),
   },
   {
     bestand: 'cheddar-jalapeno', naam: 'Cheddar & Jalapeño', a: '#F4B63F', zacht: '#FDF0D2',
     zin: 'Pikant door de jalapeño, zacht door de cheddar die smelt als je hem bakt.',
     tip: 'Op de BBQ, in de pan of op je nachoschotel',
     ingredienten: 'Varkensvlees, cheddar (<b>melk</b>), jalapeño, kruiden, <b>mosterdzaad</b>.',
-    iconen: (i) => i.kaas(6, 20, -20) + i.jalapeno(9, 56, -60, .9) + i.jalapeno(93, 20, 30, .9) + i.kaas(96, 60, 15, .8),
   },
 ];
 
@@ -44,8 +32,7 @@ const logo = fs.readFileSync(path.join(__dirname, 'logo.svg'), 'utf8').replace(/
 const logoUrl = 'data:image/svg+xml;base64,' + Buffer.from(logo).toString('base64');
 
 function voorkant(w) {
-  return `<svg class="iconen" viewBox="0 0 ${B} ${H}" style="fill:${w.a};color:${w.a}">${w.iconen(ICOON)}</svg>
-    <div class="band-boven">MET DE HAND GEDRAAID IN DAMME</div>
+  return `<div class="band-boven">MET DE HAND GEDRAAID IN DAMME</div>
     <div class="band-zij" style="background:${w.a}"><span>AMBACHTELIJKE WORST</span></div>
     <div class="vlak voor">
       <div class="midden">
@@ -88,18 +75,17 @@ html, body { width: ${B + 2 * AF}mm; height: ${2 * H + 2 * AF}mm; font-family: "
 .helft.onder { top: ${H + AF}mm; }                    /* afloop zit onderaan */
 .vlak { position: absolute; left: ${AF}mm; top: 0; width: ${B}mm; height: ${H}mm; }
 .vul { position: absolute; inset: 0; }
-.iconen { overflow: visible; position: absolute; left: ${AF}mm; top: 0; width: ${B}mm; height: ${H}mm; opacity: .55; }
 .band-boven { position: absolute; left: 0; right: 0; top: 0; height: 7mm; background: #141615; color: #fff; font-weight: 800; font-size: 2.6mm; letter-spacing: .14em; display: grid; place-items: center; padding-right: ${7 + AF}mm; }
 .band-zij { position: absolute; top: 0; bottom: 0; right: 0; width: ${7 + AF}mm; border-left: .6mm solid #141615; display: flex; align-items: center; justify-content: center; padding: 7mm ${AF}mm ${AF}mm 0; }
 .band-zij span { writing-mode: vertical-rl; font-weight: 800; font-size: 2.3mm; letter-spacing: .16em; }
-.midden { position: absolute; left: 16mm; right: 23mm; top: 10mm; text-align: center; display: grid; justify-items: center; }
-.logo { width: 30mm; display: block; }
+.midden { position: absolute; left: 6mm; right: 13mm; top: 10.5mm; text-align: center; display: grid; justify-items: center; }
+.logo { width: 38mm; display: block; }
 .streep { width: 10mm; height: .7mm; background: #141615; margin: 1.4mm 0 1.2mm; }
 .soort { font-weight: 800; font-size: 2.4mm; letter-spacing: .22em; text-transform: uppercase; }
-h1 { font-weight: 800; font-size: 8.6mm; line-height: .95; letter-spacing: -.01em; text-transform: uppercase; margin-top: .8mm; white-space: nowrap; }
-h1.lang { font-size: 5.6mm; }
-.zin { font-size: 2.45mm; line-height: 1.3; margin-top: 1.6mm; font-weight: 500; }
-.pillen { position: absolute; left: 16mm; right: 23mm; bottom: 6mm; display: flex; justify-content: center; gap: 2mm; }
+h1 { font-weight: 800; font-size: 10mm; line-height: .95; letter-spacing: -.01em; text-transform: uppercase; margin-top: .8mm; white-space: nowrap; }
+h1.lang { font-size: 6.8mm; }
+.zin { font-size: 2.6mm; max-width: 72mm; line-height: 1.3; margin-top: 1.6mm; font-weight: 500; }
+.pillen { position: absolute; left: 6mm; right: 13mm; bottom: 5mm; display: flex; justify-content: center; gap: 2mm; }
 .pil { border: .55mm solid #141615; border-radius: 99mm; padding: .8mm 2.4mm; font-weight: 800; font-size: 2.4mm; background: #fff; white-space: nowrap; }
 .pil.vries { background: #D9EBF2; }
 .achter { display: grid; grid-template-columns: 1.35fr 1fr; gap: 4mm; padding: 6mm 6mm 5mm; font-size: 2.75mm; line-height: 1.3; }
