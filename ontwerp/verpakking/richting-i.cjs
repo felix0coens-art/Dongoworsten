@@ -1,0 +1,76 @@
+// Richting I uitgewerkt: kaartje 100 mm breed (vacuümzak is 10 cm), 2 × 70 mm hoog, geplooid in het midden.
+// Maakt: letterkeuze (zes lettertypes voor de smaaknaam), voor- en achterkant per smaak, het platte vel.
+const { chromium } = require('playwright');
+const fs = require('fs'); const path = require('path');
+const logo = 'data:image/svg+xml;base64,' + Buffer.from(fs.readFileSync(path.join(__dirname, 'logo.svg'), 'utf8').replace(/<\?xml[^>]*>/, '')).toString('base64');
+const INK = '#141615';
+const B = 100, H = 70, AF = 3;                 // mm
+const ST = { w: 89, h: 36 };                     // sticker
+
+const W = [
+  { naam: 'Naturel', a: '#4E97BA', z: '#D9EBF2' },
+  { naam: 'Venkel', a: '#5E9E4C', z: '#E2F0DA' },
+  { naam: 'Cheddar & Jalapeño', a: '#E0A126', z: '#FDF0D2', lang: true },
+];
+// [naam, css-familie, grootte kort, grootte lang, gewicht, kleine verschuiving]
+const LETTERS = [
+  ['Caveat', 'Caveat', 15, 11, 700],
+  ['Kalam', 'Kalam', 12, 8.4, 700],
+  ['Gochi Hand', "'Gochi Hand'", 13, 9, 400],
+  ['Permanent Marker', "'Permanent Marker'", 11, 7.4, 400],
+  ['Yellowtail', 'Yellowtail', 14, 9.6, 400],
+  ['Dancing Script', "'Dancing Script'", 14, 9.6, 700],
+];
+const FONTS = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Caveat:wght@700&family=Kalam:wght@700&family=Gochi+Hand&family=Permanent+Marker&family=Yellowtail&family=Dancing+Script:wght@700&display=swap';
+
+const CSS = `*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Bricolage Grotesque",sans-serif;color:${INK};-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.v{position:relative;width:${B}mm;height:${H}mm;overflow:hidden;background:var(--z)}
+.v .logo{position:absolute;left:50%;top:7mm;width:54mm;transform:translateX(-50%)}
+.v h1{position:absolute;left:0;right:0;top:35.5mm;text-align:center;line-height:1;color:var(--a);transform:rotate(-4deg);white-space:nowrap}
+.v .onder{position:absolute;left:6mm;right:6mm;bottom:5mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:2.3mm;font-weight:700;letter-spacing:.12em;text-transform:uppercase;line-height:1.35}
+.v .onder span:last-child{text-align:right}
+.a{position:relative;width:${B}mm;height:${H}mm;overflow:hidden;background:var(--z);font-size:2.5mm;line-height:1.35}
+.a .kop{position:absolute;left:5.5mm;right:5.5mm;top:4mm;display:flex;justify-content:space-between;align-items:center}
+.a .kop img{width:19mm}
+.a .kop b{font-size:3.4mm;font-weight:800;color:var(--a);text-align:right;line-height:1.1}
+.a .bewaar{position:absolute;left:5.5mm;right:5.5mm;top:15mm;font-size:2.4mm}
+.a .sticker{position:absolute;left:${(B - ST.w) / 2}mm;top:21mm;width:${ST.w}mm;height:${ST.h}mm}
+.a .sticker i{position:absolute;width:3mm;height:3mm;border-color:${INK};border-style:solid;border-width:0}
+.a .sticker i:nth-child(1){left:-1.2mm;top:-1.2mm;border-left-width:.3mm;border-top-width:.3mm}
+.a .sticker i:nth-child(2){right:-1.2mm;top:-1.2mm;border-right-width:.3mm;border-top-width:.3mm}
+.a .sticker i:nth-child(3){left:-1.2mm;bottom:-1.2mm;border-left-width:.3mm;border-bottom-width:.3mm}
+.a .sticker i:nth-child(4){right:-1.2mm;bottom:-1.2mm;border-right-width:.3mm;border-bottom-width:.3mm}
+.proef .a .sticker{background:repeating-linear-gradient(45deg,#fff 0 2mm,#f3f3f3 2mm 4mm);outline:.3mm dashed #999;display:grid;place-items:center;color:#777;font-weight:700}
+.a .adres{position:absolute;left:5.5mm;right:5.5mm;bottom:4.5mm;font-size:2.2mm;text-align:center;white-space:nowrap}
+`;
+
+const voor = (w, [, fam, k, l, gw]) => `<div class="v" style="--a:${w.a};--z:${w.z}">
+  <img class="logo" src="${logo}">
+  <h1 style="font-family:${fam};font-size:${w.lang ? l : k}mm;font-weight:${gw}">${w.naam}</h1>
+  <div class="onder"><span>Met de hand gedraaid<br>in Damme</span><span>2 worsten · 250 g<br>diepgevroren</span></div></div>`;
+
+const achter = (w) => `<div class="a" style="--a:${w.a};--z:${w.z}">
+  <div class="kop"><img src="${logo}"><b>${w.naam}<br><span style="color:${INK};font-size:2.4mm;letter-spacing:.14em">DONGOWORST</span></b></div>
+  <p class="bewaar"><b>Bewaren:</b> diepgevroren bij −18 °C · na ontdooien niet opnieuw invriezen</p>
+  <div class="sticker"><i></i><i></i><i></i><i></i><span class="pl">sticker 89 × 36 mm</span></div>
+  <p class="adres"><b>Dongo Worsten</b> · Bruggesteenweg 14, 8340 Damme · dongoworsten.be</p></div>`;
+
+const pagina = (body, extra = '') => `<!doctype html><html lang="nl"><head><meta charset="utf-8"><link rel="stylesheet" href="${FONTS}"><style>${CSS}${extra}</style></head><body>${body}</body></html>`;
+
+(async () => {
+  const uit = path.join(__dirname, 'richting-i'); fs.mkdirSync(uit, { recursive: true });
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });
+  const toon = async (html, bestand, sel = 'body') => {
+    await p.setContent(html); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500);
+    await p.locator(sel).screenshot({ path: path.join(uit, bestand) });
+  };
+  // 1. Letterkeuze
+  const rijen = LETTERS.map((L, i) => `<section><h2>${i + 1} · ${L[0]}</h2><div class="drie">${W.map((w) => voor(w, L)).join('')}</div></section>`).join('');
+  await toon(pagina(`<main class="proef">${rijen}</main>`, `body{background:#EFE9E1}main{padding:8mm;width:340mm}section{margin-bottom:7mm}h2{font-size:6mm;font-weight:800;margin-bottom:2.5mm}.drie{display:flex;gap:6mm}.v{box-shadow:0 1.5mm 4mm rgba(0,0,0,.15)}`), 'letterkeuze.png', 'main');
+  // 2. Voor- en achterkant naast elkaar (met lettertype 1 als voorbeeld)
+  const paren = W.map((w) => `<div class="paar">${voor(w, LETTERS[0])}${achter(w)}</div>`).join('');
+  await toon(pagina(`<main class="proef"><p class="t">Voorkant en achterkant · het gestreepte vak is de plaats voor de sticker van 89 × 36 mm (wordt niet gedrukt)</p>${paren}</main>`, `body{background:#EFE9E1}main{padding:8mm;width:230mm}.t{font-size:3.6mm;margin-bottom:4mm;color:#4A5357}.paar{display:flex;gap:6mm;margin-bottom:6mm}.v,.a{box-shadow:0 1.5mm 4mm rgba(0,0,0,.15)}`), 'voor-en-achter.png', 'main');
+  await b.close();
+})();
