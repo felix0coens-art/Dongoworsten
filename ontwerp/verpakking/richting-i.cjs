@@ -35,14 +35,15 @@ body{font-family:"Bricolage Grotesque",sans-serif;color:${INK};-webkit-print-col
 .a .kop img{width:19mm}
 .a .kop b{font-size:3.4mm;font-weight:800;color:var(--a);text-align:right;line-height:1.1}
 .a .bewaar{position:absolute;left:5.5mm;right:5.5mm;top:15mm;font-size:2.4mm}
-.a .sticker{position:absolute;left:${(B - ST.w) / 2}mm;top:21mm;width:${ST.w}mm;height:${ST.h}mm}
+.a .sticker{position:absolute;left:${(B - ST.w) / 2}mm;top:19mm;width:${ST.w}mm;height:${ST.h}mm}
 .a .sticker i{position:absolute;width:3mm;height:3mm;border-color:${INK};border-style:solid;border-width:0}
 .a .sticker i:nth-child(1){left:-1.2mm;top:-1.2mm;border-left-width:.3mm;border-top-width:.3mm}
 .a .sticker i:nth-child(2){right:-1.2mm;top:-1.2mm;border-right-width:.3mm;border-top-width:.3mm}
 .a .sticker i:nth-child(3){left:-1.2mm;bottom:-1.2mm;border-left-width:.3mm;border-bottom-width:.3mm}
 .a .sticker i:nth-child(4){right:-1.2mm;bottom:-1.2mm;border-right-width:.3mm;border-bottom-width:.3mm}
+.a .sticker .pl{display:none}.proef .a .sticker .pl{display:inline}
 .proef .a .sticker{background:repeating-linear-gradient(45deg,#fff 0 2mm,#f3f3f3 2mm 4mm);outline:.3mm dashed #999;display:grid;place-items:center;color:#777;font-weight:700}
-.a .adres{position:absolute;left:5.5mm;right:5.5mm;bottom:4.5mm;font-size:2.2mm;text-align:center;white-space:nowrap}
+.a .adres{position:absolute;left:5.5mm;right:5.5mm;bottom:5mm;font-size:2.2mm;text-align:center;white-space:nowrap}
 `;
 
 const voor = (w, [, fam, k, l, gw]) => `<div class="v" style="--a:${w.a};--z:${w.z}">
@@ -52,7 +53,6 @@ const voor = (w, [, fam, k, l, gw]) => `<div class="v" style="--a:${w.a};--z:${w
 
 const achter = (w) => `<div class="a" style="--a:${w.a};--z:${w.z}">
   <div class="kop"><img src="${logo}"><b>${w.naam}<br><span style="color:${INK};font-size:2.4mm;letter-spacing:.14em">DONGOWORST</span></b></div>
-  <p class="bewaar"><b>Bewaren:</b> diepgevroren bij −18 °C · na ontdooien niet opnieuw invriezen</p>
   <div class="sticker"><i></i><i></i><i></i><i></i><span class="pl">sticker 89 × 36 mm</span></div>
   <p class="adres"><b>Dongo Worsten</b> · Bruggesteenweg 14, 8340 Damme · dongoworsten.be</p></div>`;
 
@@ -72,5 +72,25 @@ const pagina = (body, extra = '') => `<!doctype html><html lang="nl"><head><meta
   // 2. Voor- en achterkant naast elkaar (met lettertype 1 als voorbeeld)
   const paren = W.map((w) => `<div class="paar">${voor(w, LETTERS[0])}${achter(w)}</div>`).join('');
   await toon(pagina(`<main class="proef"><p class="t">Voorkant en achterkant · het gestreepte vak is de plaats voor de sticker van 89 × 36 mm (wordt niet gedrukt)</p>${paren}</main>`, `body{background:#EFE9E1}main{padding:8mm;width:230mm}.t{font-size:3.6mm;margin-bottom:4mm;color:#4A5357}.paar{display:flex;gap:6mm;margin-bottom:6mm}.v,.a{box-shadow:0 1.5mm 4mm rgba(0,0,0,.15)}`), 'voor-en-achter.png', 'main');
+  // 3. Drukklare PDF per smaak: plat vel met 3 mm afloop. Achterkant boven (180° gedraaid), voorkant onder.
+  const KEUZE = LETTERS[1]; // Kalam
+  const vel = (w) => `<div class="vel" style="--z:${w.z}">
+      <div class="helft boven">${achter(w)}</div>
+      <div class="helft onder">${voor(w, KEUZE)}</div>
+      <i class="plooi l"></i><i class="plooi r"></i></div>`;
+  const VEL = `@page{size:${B + 2 * AF}mm ${2 * H + 2 * AF}mm;margin:0}html,body{width:${B + 2 * AF}mm;height:${2 * H + 2 * AF}mm}
+    .vel{position:relative;width:${B + 2 * AF}mm;height:${2 * H + 2 * AF}mm;background:var(--z);overflow:hidden}
+    .helft{position:absolute;left:0;width:${B + 2 * AF}mm;height:${H + AF}mm;background:var(--z)}
+    .helft.boven{top:0;transform:rotate(180deg)}.helft.onder{top:${H + AF}mm}
+    .helft>div{position:absolute;left:${AF}mm;top:0}
+    .plooi{position:absolute;top:${H + AF}mm;width:${AF - .6}mm;border-top:.2mm solid #000}.plooi.l{left:0}.plooi.r{right:0}`;
+  for (const w of W) {
+    const naam = w.naam.toLowerCase().replace(/ & /g, '-').replace('ñ', 'n');
+    await p.setContent(pagina(vel(w), VEL)); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(400);
+    await p.pdf({ path: path.join(uit, `dongo-verpakking-${naam}.pdf`), width: `${B + 2 * AF}mm`, height: `${2 * H + 2 * AF}mm`, printBackground: true });
+  }
+  // 4. Overzicht van de gekozen versie: voor- en achterkant per smaak
+  const paren2 = W.map((w) => `<div class="paar">${voor(w, KEUZE)}${achter(w)}</div>`).join('');
+  await toon(pagina(`<main class="proef">${paren2}</main>`, `body{background:#EFE9E1}main{padding:8mm;width:230mm}.paar{display:flex;gap:6mm;margin-bottom:6mm}.v,.a{box-shadow:0 1.5mm 4mm rgba(0,0,0,.15)}`), 'gekozen.png', 'main');
   await b.close();
 })();
