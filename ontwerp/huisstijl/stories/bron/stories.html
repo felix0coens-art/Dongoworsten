@@ -1,0 +1,99 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap">
+<style>
+:root{--ink:#141615;--pink:#E95D7C;--sky:#D9EBF2;--paper:#fff}
+*{box-sizing:border-box;margin:0}
+body{font-family:"Bricolage Grotesque",sans-serif;background:#888;color:var(--ink)}
+.s{width:1080px;height:1920px;position:relative;overflow:hidden}
+.foto{border:6px solid var(--ink);border-radius:36px;overflow:hidden;background:var(--ink)}
+.foto img{width:100%;height:100%;object-fit:cover;display:block}
+.logo{width:300px}
+h1{font-weight:800;letter-spacing:-.04em;line-height:.92}
+.wit{color:var(--paper);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;text-shadow:0 12px 0 var(--pink)}
+.sticker{position:absolute;width:250px;height:250px;border-radius:50%;background:var(--pink);border:6px solid var(--ink);display:grid;place-content:center;text-align:center;font-weight:800;line-height:1;transform:rotate(-12deg);box-shadow:0 10px 0 var(--ink)}
+.sticker strong{font-size:68px;display:block;letter-spacing:-.03em}.sticker span{font-size:30px}
+.pil{display:inline-block;background:var(--ink);color:var(--paper);font-weight:800;border-radius:999px;padding:18px 40px;font-size:46px;letter-spacing:-.02em}
+
+/* 1: we zijn online */
+#s1{background:var(--sky)}
+#s1 .logo{position:absolute;top:130px;left:80px}
+#s1 .foto{position:absolute;left:80px;right:80px;top:330px;height:860px;transform:rotate(2deg);box-shadow:20px 20px 0 var(--ink)}
+#s1 .sticker{right:40px;top:250px}
+#s1 .tekst{position:absolute;left:80px;right:80px;top:1270px}
+#s1 h1{font-size:140px}
+#s1 p{font-size:44px;font-weight:600;margin-top:28px}
+
+/* 2: link */
+#s2{background:var(--pink)}
+#s2 .logo{position:absolute;top:150px;left:80px}
+#s2 .boven{position:absolute;top:340px;left:80px;right:80px}
+#s2 h1{font-size:132px}
+#s2 .foto{position:absolute;left:80px;right:80px;top:790px;height:600px;transform:rotate(-2deg);box-shadow:20px 20px 0 var(--ink)}
+#s2 .link{position:absolute;left:80px;right:80px;top:1460px;text-align:center}
+#s2 .link .pil{font-size:56px;background:var(--paper);color:var(--ink);border:6px solid var(--ink);box-shadow:0 10px 0 var(--ink)}
+#s2 .link p{font-size:40px;font-weight:700;margin-top:34px}
+#s2 .pijl{font-size:80px;line-height:1;margin-top:6px}
+
+/* 3: details */
+#s3{background:var(--ink);color:var(--paper)}
+#s3 .foto{position:absolute;inset:0;border:0;border-radius:0;height:820px}
+#s3 .foto::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,22,21,0) 55%,var(--ink) 100%)}
+#s3 .foto{overflow:hidden}
+#s3 .logo{position:absolute;top:150px;left:80px;z-index:2;background:var(--paper);border:6px solid var(--ink);border-radius:28px;padding:14px 22px;width:300px}
+#s3 .inhoud{position:absolute;left:80px;right:80px;top:640px}
+#s3 h1{font-size:112px;margin-bottom:34px}
+.kaart{background:var(--paper);color:var(--ink);border:6px solid var(--ink);border-radius:32px;padding:34px 40px;box-shadow:12px 12px 0 var(--pink);margin-bottom:34px}
+.kaart.sky{background:var(--sky)}
+.kaart h2{font-size:34px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--pink);margin-bottom:14px}
+.rij{display:flex;justify-content:space-between;align-items:baseline;font-size:46px;font-weight:700;padding:10px 0;border-bottom:3px solid var(--ink)}
+.rij:last-of-type{border-bottom:0}
+.rij small{display:block;font-size:30px;font-weight:500}
+.rij b{font-size:54px;font-weight:800;font-variant-numeric:tabular-nums}
+.tw{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.tw .kaart{margin-bottom:0}
+.tw p{font-size:34px;line-height:1.25;font-weight:500}
+.tw .groot{font-size:62px;font-weight:800;letter-spacing:-.03em;line-height:1;margin-bottom:10px}
+#s3 .onder{position:absolute;left:80px;right:80px;bottom:200px;text-align:center}
+#s3 .onder .pil{background:var(--pink);color:var(--paper);border:6px solid var(--paper)}
+</style></head><body>
+
+<section class="s" id="s1">
+  <img class="logo" src="logo.svg" alt="">
+  <div class="foto"><img src="barbecue.jpg" style="object-position:50% 40%"></div>
+  <div class="sticker"><div><strong>100%</strong><span>lokaal</span></div></div>
+  <div class="tekst">
+    <h1>De webshop<br>is <span class="wit">online!</span></h1>
+    <p>Ambachtelijke worsten van Victor, met de hand gemaakt. Nu gewoon online te bestellen.</p>
+  </div>
+</section>
+
+<section class="s" id="s2">
+  <img class="logo" src="logo.svg" alt="">
+  <div class="boven"><h1>Bestel je<br><span class="wit">worsten</span><br>online</h1></div>
+  <div class="foto"><img src="pakken.jpg"></div>
+  <div class="link">
+    <span class="pil">dongoworsten.be</span>
+    <p>Tik op de link hieronder</p>
+    <div class="pijl">↓</div>
+  </div>
+</section>
+
+<section class="s" id="s3">
+  <div class="foto"><img src="grill-frame.jpg" style="object-position:50% 40%"></div>
+  <img class="logo" src="logo.svg" alt="">
+  <div class="inhoud">
+    <h1>Zo werkt <span style="color:var(--pink)">het</span></h1>
+    <div class="kaart">
+      <h2>De worsten · pak van 2</h2>
+      <div class="rij"><span>Naturel</span><b>€ 5,00</b></div>
+      <div class="rij"><span>Venkel</span><b>€ 5,50</b></div>
+      <div class="rij"><span>Cheddar-Jalapeño</span><b>€ 6,00</b></div>
+    </div>
+    <div class="tw">
+      <div class="kaart"><h2>Aan huis</h2><div class="groot">€ 9,50</div><p>Gratis geleverd vanaf € 70</p></div>
+      <div class="kaart sky"><h2>Afhalen</h2><div class="groot">Gratis</div><p>19 december, 16u–19u<br>Stationsstraat 26, Sijsele</p></div>
+    </div>
+  </div>
+  <div class="onder"><span class="pil">Bestel op dongoworsten.be</span></div>
+</section>
+</body></html>

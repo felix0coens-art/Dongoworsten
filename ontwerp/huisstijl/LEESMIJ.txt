@@ -1,0 +1,16 @@
+DONGO WORSTEN – HUISSTIJL
+
+Dongo-huisstijl.pdf   De huisstijlgids: logo, kleuren, lettertypes, vormtaal, verpakking en stories.
+
+logo/                 Het logo liggend en rond.
+                      .svg = scherp op elk formaat (voor de drukker, ontwerpers)
+                      .png = met doorzichtige achtergrond (voor Instagram, Word, Canva)
+
+verpakking/           De drie drukklare PDF's (met snijtekens en plooilijn) en een overzicht.
+
+stories/              De drie Instagram-stories (1080 x 1920).
+stories/bron/         Het ontwerp om nieuwe stories te maken (stories.html + foto's).
+
+website/              De kleuren en het lettertype zoals ze in de code van de website staan.
+
+Lettertypes (gratis): Bricolage Grotesque en Kalam, via fonts.google.com.

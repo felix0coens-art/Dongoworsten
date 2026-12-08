@@ -1,0 +1,20 @@
+/* Layout: dikke inktlijnen zoals het logo, worstroze als enige accent, hemelsblauw als grond; één lettertype voor alles. */
+:root {
+  --ink: #141615;
+  --pink: #E95D7C;
+  --pink-soft: #FBE3E9;
+  --sky: #D9EBF2;
+  --mist: #EEF5F8;
+  --paper: #FFFFFF;
+  --muted: #4A5357;
+  --line: 3px solid var(--ink);
+  --font: "Bricolage Grotesque", system-ui, sans-serif;
+  --r: 16px;
+  --shadow: 0 5px 0 var(--ink);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { background: var(--paper); color: var(--ink); font-family: var(--font); font-size: 17px; line-height: 1.55; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--paper); }
+h1, h2, h3 { line-height: 1.02; margin: 0; text-wrap: balance; letter-spacing: -0.02em; font-weight: 800; }
