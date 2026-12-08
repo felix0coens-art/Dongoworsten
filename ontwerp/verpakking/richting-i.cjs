@@ -102,5 +102,14 @@ const pagina = (body, extra = '') => `<!doctype html><html lang="nl"><head><meta
   // 4. Overzicht van de gekozen versie: voor- en achterkant per smaak
   const paren2 = W.map((w) => `<div class="paar">${voor(w, KEUZE)}${achter(w)}</div>`).join('');
   await toon(pagina(`<main class="proef">${paren2}</main>`, `body{background:#EFE9E1}main{padding:8mm;width:230mm}.paar{display:flex;gap:6mm;margin-bottom:6mm}.v,.a{box-shadow:0 1.5mm 4mm rgba(0,0,0,.15)}`), 'gekozen.png', 'main');
+  // 5. Losse vlakken (voor de voorbeeldfoto's), zonder proef-markeringen
+  await p.setViewportSize({ width: 600, height: 400 });
+  for (const w of W) {
+    const naam = w.naam.toLowerCase().replace(/ & /g, '-').replace('ñ', 'n');
+    await p.setContent(pagina(`<div style="display:inline-flex;flex-direction:column">${voor(w, KEUZE)}${achter(w)}</div>`));
+    await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
+    await p.locator('.v').screenshot({ path: path.join(uit, `vlak-voor-${naam}.png`) });
+    await p.locator('.a').screenshot({ path: path.join(uit, `vlak-achter-${naam}.png`) });
+  }
   await b.close();
 })();
