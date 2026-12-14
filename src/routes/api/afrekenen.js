@@ -67,6 +67,18 @@ export const onRequestPost = ({ request, env }) =>
 
     const bedankt = `${eigen.origin}/bedankt?b=${encodeURIComponent(nummer)}&c=${toegangscode}`;
 
+    // Volledig gratis door een kortingscode: er valt niets te betalen, dus niet langs Mollie.
+    if (r.totaal_cent === 0 && !test) {
+      await env.DB.prepare("UPDATE bestellingen SET status = 'betaald', betaald_op = datetime('now'), mollie_status = 'gratis', notitie = ? WHERE id = ?")
+        .bind(`Gratis met kortingscode ${r.kortingscode?.code ?? ''}: er werd niets betaald. `, nieuw.id).run();
+      await verlaagVoorraad(env, nieuw.id);
+      const b = await env.DB.prepare('SELECT * FROM bestellingen WHERE id = ?').bind(nieuw.id).first();
+      await maakFactuur(env, b);
+      const site = (env.SITE_URL || eigen.origin).replace(/\/$/, '');
+      try { await verstuurBestelmails(env, request.url, b, site); } catch (e) { console.error('Mail gratis bestelling niet verstuurd:', e.message); }
+      return json({ nummer, betaalUrl: bedankt, gratis: true });
+    }
+
     // Testmodus: geen betaling, de bestelling telt meteen als "betaald" maar is overal als TEST gemarkeerd.
     if (test) {
       await env.DB.prepare("UPDATE bestellingen SET status = 'betaald', betaald_op = datetime('now'), mollie_status = 'test', notitie = 'TESTBESTELLING: er werd niets betaald. ' WHERE id = ?")

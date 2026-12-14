@@ -171,7 +171,7 @@ export async function factuurPdf(f) {
     y -= isVet ? 18 : 14;
   }
   y -= 10;
-  tekst(g.test ? 'Niet betaald (testbestelling).' : `Volledig betaald via de webwinkel op ${datumNl(g.betaald_op)}. Er is niets meer te betalen.`, L, y, { grootte: 9 });
+  tekst(g.test ? 'Niet betaald (testbestelling).' : !f.totaal_cent ? 'Gratis met een kortingscode. Er is niets te betalen.' : `Volledig betaald via de webwinkel op ${datumNl(g.betaald_op)}. Er is niets meer te betalen.`, L, y, { grootte: 9 });
   y -= 13;
   tekst('Bederfelijke voeding: geen herroepingsrecht (art. VI.53, 4° WER).', L, y, { grootte: 9, kleur: grijs });
 

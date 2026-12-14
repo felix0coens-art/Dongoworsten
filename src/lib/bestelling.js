@@ -52,7 +52,8 @@ export function rekenMandje({ regels, producten, levering, postcode, instelling,
     uit.push({ id, naam: p.naam, eenheid: p.eenheid, prijs_cent: p.prijs_cent, aantal, totaal_cent: lijn });
   }
 
-  // Kortingscode. Er blijft altijd minstens € 1 te betalen (Mollie kan geen € 0 innen).
+  // Kortingscode. Ofwel is alles gratis (dan geen betaling), ofwel blijft er minstens € 1 te betalen:
+  // een betaling van een paar cent via Mollie heeft geen zin.
   let kortingCent = 0, code = null, gratisLevering = false;
   if (korting?.code) {
     const k = korting.k;
@@ -60,9 +61,8 @@ export function rekenMandje({ regels, producten, levering, postcode, instelling,
     if (probleem) problemen.kortingscode = probleem;
     else {
       code = { code: korting.code, soort: k.soort, tekst: kortingTekst(k) };
-      const max = Math.max(0, subtotaal - 100);
-      if (k.soort === 'procent') kortingCent = Math.min(max, Math.round((subtotaal * k.waarde) / 100));
-      else if (k.soort === 'bedrag') kortingCent = Math.min(max, k.waarde);
+      if (k.soort === 'procent') kortingCent = Math.min(subtotaal, Math.round((subtotaal * k.waarde) / 100));
+      else if (k.soort === 'bedrag') kortingCent = Math.min(subtotaal, k.waarde);
       else gratisLevering = true;
     }
   }
@@ -86,6 +86,10 @@ export function rekenMandje({ regels, producten, levering, postcode, instelling,
   } else {
     problemen.levering = 'Kies leveren of afhalen.';
   }
+
+  // Bijna gratis (tussen € 0 en € 1)? Dan wat minder korting, zodat er € 1 te betalen blijft.
+  const voorlopig = subtotaal - kortingCent + leverkost;
+  if (voorlopig > 0 && voorlopig < 100) kortingCent = Math.max(0, kortingCent - (100 - voorlopig));
 
   return {
     regels: uit,

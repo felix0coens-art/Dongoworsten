@@ -55,6 +55,8 @@ function nogGratisHtml() {
   return `<div class="nog-gratis"><p>Nog <strong>${euro(rest)}</strong> en de levering is gratis.</p>${knop}</div>`;
 }
 
+const knopTekst = () => (winkel.testmodus ? 'Testbestelling plaatsen' : berekening?.totaal_cent === 0 ? 'Gratis bestellen' : 'Betalen');
+
 function kortingHtml(c) {
   const k = berekening.kortingscode;
   if (k) {
@@ -154,8 +156,8 @@ function render() {
         ${winkel.testmodus ? '<p class="foutblok">Testmodus: je bestelling wordt geregistreerd, maar je betaalt niets en er wordt niets geleverd.</p>' : ''}
         ${winkel.bestellen_open ? '' : `<p class="foutblok">Bestellen kan vanaf ${esc(wanneer(winkel.levering.bestellen_vanaf))}. Je mandje blijft bewaard.</p>`}
         ${Object.keys(berekening.problemen).length && winkel.bestellen_open ? '<p class="let-op">Los eerst het probleem hierboven op om te kunnen bestellen.</p>' : ''}
-        <button class="btn betaal" type="submit" id="betaal" ${winkel.bestellen_open && !Object.keys(berekening.problemen).length ? '' : 'disabled'}>${winkel.testmodus ? 'Testbestelling plaatsen' : 'Betalen'}</button>
-        ${winkel.testmodus ? '' : '<p class="let-op">Je betaalt veilig via Mollie, met Bancontact of kaart.</p>'}
+        <button class="btn betaal" type="submit" id="betaal" ${winkel.bestellen_open && !Object.keys(berekening.problemen).length ? '' : 'disabled'}>${knopTekst()}</button>
+        ${winkel.testmodus || berekening.totaal_cent === 0 ? '' : '<p class="let-op">Je betaalt veilig via Mollie, met Bancontact of kaart.</p>'}
       </div>
     </aside>
   </form>`;
@@ -282,7 +284,7 @@ kassa.addEventListener('submit', async (e) => {
     location.href = r.betaalUrl;
   } catch (err) {
     knop.disabled = false;
-    knop.textContent = winkel.testmodus ? 'Testbestelling plaatsen' : 'Betalen';
+    knop.textContent = knopTekst();
     if (err.problemen) {
       await herreken({ direct: true });
       return kassa.querySelector('.kassa-zij .blok')?.insertAdjacentHTML('beforeend', `<p class="foutblok">${esc(err.bericht)}</p>`);

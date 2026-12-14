@@ -29,15 +29,22 @@ test('percentage gaat af van de worsten, niet van de levering', () => {
   assert.deepEqual(r.problemen, {});
 });
 
-test('vast bedrag, en er blijft altijd minstens € 1 te betalen', () => {
+test('vast bedrag; volledig gratis kan, bijna gratis wordt € 1', () => {
   assert.equal(reken(2, code({ soort: 'bedrag', waarde: 500 })).totaal_cent, 2000 - 500 + 650);
   const veel = rekenMandje({ regels: [{ id: 1, aantal: 1 }], producten, levering: 'afhalen', instelling,
     korting: { code: 'TEST', k: code({ soort: 'bedrag', waarde: 5000 }), gebruikt: 0, doorKlant: 0 } });
-  assert.equal(veel.korting_cent, 900);
-  assert.equal(veel.totaal_cent, 100);
+  assert.equal(veel.korting_cent, 1000);
+  assert.equal(veel.totaal_cent, 0);
   const alles = rekenMandje({ regels: [{ id: 1, aantal: 1 }], producten, levering: 'afhalen', instelling,
     korting: { code: 'TEST', k: code({ soort: 'procent', waarde: 100 }), gebruikt: 0, doorKlant: 0 } });
-  assert.equal(alles.totaal_cent, 100);
+  assert.equal(alles.totaal_cent, 0);
+  // 100 % op de worsten maar wel leverkost: de leverkost blijft te betalen.
+  assert.equal(reken(1, code({ soort: 'procent', waarde: 100 })).totaal_cent, 650);
+  // Bijna gratis (€ 0,50 over): dan blijft er € 1 te betalen.
+  const bijna = rekenMandje({ regels: [{ id: 1, aantal: 1 }], producten, levering: 'afhalen', instelling,
+    korting: { code: 'TEST', k: code({ soort: 'bedrag', waarde: 950 }), gebruikt: 0, doorKlant: 0 } });
+  assert.equal(bijna.totaal_cent, 100);
+  assert.equal(bijna.korting_cent, 900);
 });
 
 test('gratis levering met een code', () => {
