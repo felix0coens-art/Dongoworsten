@@ -5,7 +5,7 @@ export const onRequestGet = ({ env }) =>
   veilig(async () => {
     const [b, r] = await env.DB.batch([
       env.DB.prepare(
-        `SELECT id, status, mollie_status, levering, subtotaal_cent, leverkost_cent, totaal_cent, aangemaakt
+        `SELECT id, status, mollie_status, levering, subtotaal_cent, korting_cent, kortingscode, leverkost_cent, totaal_cent, aangemaakt
          FROM bestellingen WHERE status IN ('betaald','klaargezet','geleverd') ORDER BY aangemaakt`,
       ),
       env.DB.prepare(

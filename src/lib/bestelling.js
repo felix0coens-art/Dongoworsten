@@ -3,6 +3,7 @@
 // is alleen: welk product, hoeveel, en de gegevens van de klant.
 import { Ongeldig } from './http.js';
 import { normaliseerBtw } from './factuur.js';
+import { codeProbleem, kortingTekst } from './korting.js';
 
 export const MAX_REGELS = 30;
 export const MAX_AANTAL = 50;
@@ -29,9 +30,10 @@ export function leesMandje(regels) {
  * @param levering  'leveren' | 'afhalen' | null (null = nog niet gekozen; leverkost dan voor leveren)
  * @param postcode  enkel bij leveren
  * @param instelling de instelling "levering"
- * @returns { regels, subtotaal_cent, leverkost_cent, totaal_cent, problemen: { veld: tekst } }
+ * @param korting   null, of { code, k, gebruikt, doorKlant } uit zoekKorting (k = null als de code niet bestaat)
+ * @returns { regels, subtotaal_cent, korting_cent, leverkost_cent, totaal_cent, problemen: { veld: tekst } }
  */
-export function rekenMandje({ regels, producten, levering, postcode, instelling }) {
+export function rekenMandje({ regels, producten, levering, postcode, instelling, korting = null }) {
   const problemen = {};
   const uit = [];
   let subtotaal = 0;
@@ -50,11 +52,28 @@ export function rekenMandje({ regels, producten, levering, postcode, instelling 
     uit.push({ id, naam: p.naam, eenheid: p.eenheid, prijs_cent: p.prijs_cent, aantal, totaal_cent: lijn });
   }
 
+  // Kortingscode. Er blijft altijd minstens € 1 te betalen (Mollie kan geen € 0 innen).
+  let kortingCent = 0, code = null, gratisLevering = false;
+  if (korting?.code) {
+    const k = korting.k;
+    const probleem = codeProbleem(k, { subtotaal, gebruikt: korting.gebruikt, doorKlant: korting.doorKlant });
+    if (probleem) problemen.kortingscode = probleem;
+    else {
+      code = { code: korting.code, soort: k.soort, tekst: kortingTekst(k) };
+      const max = Math.max(0, subtotaal - 100);
+      if (k.soort === 'procent') kortingCent = Math.min(max, Math.round((subtotaal * k.waarde) / 100));
+      else if (k.soort === 'bedrag') kortingCent = Math.min(max, k.waarde);
+      else gratisLevering = true;
+    }
+  }
+  // Telt de grens voor gratis levering vóór of na de korting? (instelling; standaard na de korting)
+  const basis = instelling.gratis_na_korting === false ? subtotaal : subtotaal - kortingCent;
+
   const wijze = levering ?? (instelling.leveren_aan ? 'leveren' : 'afhalen');
   let leverkost = 0;
   if (wijze === 'leveren') {
     if (!instelling.leveren_aan) problemen.levering = 'Leveren aan huis is op dit moment niet mogelijk.';
-    const gratis = instelling.gratis_vanaf_cent !== null && subtotaal >= instelling.gratis_vanaf_cent;
+    const gratis = gratisLevering || (instelling.gratis_vanaf_cent !== null && basis >= instelling.gratis_vanaf_cent);
     leverkost = gratis ? 0 : instelling.leverkost_cent;
     if (instelling.minimum_cent && subtotaal < instelling.minimum_cent) {
       problemen.minimum = `Om te leveren moet je bestelling minstens ${euro(instelling.minimum_cent)} zijn.`;
@@ -72,9 +91,12 @@ export function rekenMandje({ regels, producten, levering, postcode, instelling 
     regels: uit,
     levering: wijze,
     subtotaal_cent: subtotaal,
+    korting_cent: kortingCent,
+    kortingscode: code,
     leverkost_cent: leverkost,
-    totaal_cent: subtotaal + leverkost,
-    gratis_vanaf_cent: wijze === 'leveren' ? instelling.gratis_vanaf_cent : null,
+    totaal_cent: subtotaal - kortingCent + leverkost,
+    gratis_vanaf_cent: wijze === 'leveren' && !gratisLevering ? instelling.gratis_vanaf_cent : null,
+    gratis_basis_cent: basis,
     problemen,
   };
 }

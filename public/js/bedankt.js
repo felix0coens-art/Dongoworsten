@@ -11,6 +11,7 @@ function overzicht(d) {
   return `<ul class="regels">${d.regels.map((r) => `<li class="regel" style="grid-template-columns:minmax(0,1fr) auto"><div><h3>${esc(r.aantal)} × ${esc(r.naam)}</h3><p class="meta">${esc(r.eenheid)}</p></div><strong>${euro(r.prijs_cent * r.aantal)}</strong></li>`).join('')}</ul>
   <div class="totalen blok">
     <div><span>Worsten</span><span>${euro(d.subtotaal_cent)}</span></div>
+    ${d.korting_cent ? `<div><span>Korting${d.kortingscode ? ` (${esc(d.kortingscode)})` : ''}</span><span>− ${euro(d.korting_cent)}</span></div>` : ''}
     <div><span>${d.levering === 'afhalen' ? 'Afhalen' : 'Levering'}</span><span>${d.leverkost_cent ? euro(d.leverkost_cent) : 'gratis'}</span></div>
     <div class="totaal"><span>${d.test ? 'Totaal (test)' : 'Betaald'}</span><span>${euro(d.totaal_cent)}</span></div>
   </div>`;

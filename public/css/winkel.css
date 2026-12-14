@@ -293,6 +293,14 @@ img { max-width: 100%; display: block; }
 .totalen .totaal { font-size: 26px; font-weight: 800; border-top: var(--line); padding-top: 10px; margin-top: 4px; }
 .totalen .klein { color: var(--muted); font-size: 14px; }
 .nog-gratis { background: var(--sky); border-radius: 12px; padding: 8px 12px; font-size: 15px; }
+.code-blok { margin-bottom: 14px; }
+.code-rij { display: flex; gap: 8px; }
+.code-rij input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: .04em; }
+.code-rij .btn { padding: 8px 16px; font-size: 16px; box-shadow: 0 3px 0 var(--ink); flex: none; }
+.code-ok { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--pink-soft); border: var(--line); border-radius: 12px; padding: 10px 14px; }
+.code-ok small { color: var(--muted); font-size: 14px; }
+.code-weg { font: inherit; font-size: 14px; font-weight: 650; color: var(--ink); background: none; border: 0; padding: 4px 0; text-decoration: underline; cursor: pointer; justify-self: start; }
+.totalen .korting { color: #2E7D32; font-weight: 650; }
 .let-op { font-size: 14px; color: var(--muted); }
 .betaal { width: 100%; font-size: 20px; padding-block: 16px; }
 .kassa-zij { position: sticky; top: calc(90px + env(safe-area-inset-top, 0px)); }

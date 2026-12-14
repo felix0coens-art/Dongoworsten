@@ -65,6 +65,8 @@ export async function maakFactuur(env, b) {
     levering: b.levering,
     regels: regels.map((r) => ({ naam: r.naam, eenheid: r.eenheid, aantal: r.aantal, prijs_cent: r.prijs_cent, totaal_cent: r.prijs_cent * r.aantal })),
     leverkost_cent: b.leverkost_cent,
+    korting_cent: b.korting_cent || 0,
+    kortingscode: b.kortingscode || '',
     test: reeks === 'TEST',
   };
 
@@ -155,7 +157,8 @@ export async function factuurPdf(f) {
     y -= 6;
   };
   for (const r of g.regels) regel(r.naam, r.eenheid, String(r.aantal), euro(r.prijs_cent), euro(r.totaal_cent));
-  regel(g.levering === 'afhalen' ? 'Afhalen' : 'Levering', '', '1', euro(g.leverkost_cent), euro(g.leverkost_cent));
+  if (g.korting_cent) regel('Korting', g.kortingscode ? `Kortingscode ${g.kortingscode}` : '', '1', `- ${euro(g.korting_cent)}`, `- ${euro(g.korting_cent)}`);
+  regel(g.levering === 'afhalen' ? 'Afhalen' : 'Levering', g.kortingscode && !g.korting_cent && g.levering === 'leveren' && !g.leverkost_cent ? `Gratis met kortingscode ${g.kortingscode}` : '', '1', euro(g.leverkost_cent), euro(g.leverkost_cent));
 
   page.drawLine({ start: { x: L, y: y + 4 }, end: { x: R, y: y + 4 }, thickness: 0.5, color: grijs }); y -= 12;
   for (const [k, v, isVet] of [

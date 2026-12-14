@@ -190,3 +190,8 @@ th.getal { text-align: right; }
   .totalen td:first-child { min-width: 0; }
   .totalen .getal { white-space: nowrap; }
 }
+
+/* kortingscodes */
+.procent { position: relative; display: block; }
+.procent::after { content: "%"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-weight: 700; }
+.veld[hidden] { display: none; }

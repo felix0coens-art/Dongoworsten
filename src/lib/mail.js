@@ -58,7 +58,8 @@ function regelsTabel(b, regels) {
     `<tr><td style="padding:6px 0;${vet ? 'font-weight:700;font-size:18px;border-top:2px solid #141615;' : ''}">${links}</td><td style="padding:6px 0;text-align:right;white-space:nowrap;${vet ? 'font-weight:700;font-size:18px;border-top:2px solid #141615;' : ''}">${rechts}</td></tr>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:15px">
     ${regels.map((r) => rij(`${esc(r.aantal)} × ${esc(r.naam)}${r.eenheid ? `<br><span style="color:#4A5357;font-size:13px">${esc(r.eenheid)}</span>` : ''}`, euro(r.prijs_cent * r.aantal))).join('')}
-    ${rij(b.levering === 'afhalen' ? 'Afhalen' : 'Levering', b.leverkost_cent ? euro(b.leverkost_cent) : 'gratis')}
+    ${b.korting_cent ? rij(`Korting${b.kortingscode ? ` (${esc(b.kortingscode)})` : ''}`, `− ${euro(b.korting_cent)}`) : ''}
+    ${rij(b.levering === 'afhalen' ? 'Afhalen' : `Levering${b.kortingscode && !b.korting_cent && !b.leverkost_cent ? ` (${esc(b.kortingscode)})` : ''}`, b.leverkost_cent ? euro(b.leverkost_cent) : 'gratis')}
     ${rij('Totaal (incl. btw)', euro(b.totaal_cent), true)}
   </table>`;
 }
@@ -66,7 +67,8 @@ function regelsTabel(b, regels) {
 function regelsTekst(b, regels) {
   return [
     ...regels.map((r) => `${r.aantal} x ${r.naam}${r.eenheid ? ` (${r.eenheid})` : ''}: ${euro(r.prijs_cent * r.aantal)}`),
-    `${b.levering === 'afhalen' ? 'Afhalen' : 'Levering'}: ${b.leverkost_cent ? euro(b.leverkost_cent) : 'gratis'}`,
+    ...(b.korting_cent ? [`Korting${b.kortingscode ? ` (${b.kortingscode})` : ''}: - ${euro(b.korting_cent)}`] : []),
+    `${b.levering === 'afhalen' ? 'Afhalen' : `Levering${b.kortingscode && !b.korting_cent && !b.leverkost_cent ? ` (${b.kortingscode})` : ''}`}: ${b.leverkost_cent ? euro(b.leverkost_cent) : 'gratis'}`,
     `Totaal (incl. btw): ${euro(b.totaal_cent)}`,
   ].join('\n');
 }

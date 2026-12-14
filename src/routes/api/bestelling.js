@@ -23,6 +23,6 @@ export const onRequestGet = ({ request, env }) =>
     const f = await env.DB.prepare('SELECT nummer FROM facturen WHERE bestelling_id = ?').bind(b.id).first();
     return json({
       nummer: b.nummer, status: b.status, levering: b.levering, naam: b.naam, test: b.mollie_status === 'test', factuur: f?.nummer || null, bedrijf: b.bedrijf_naam || null,
-      subtotaal_cent: b.subtotaal_cent, leverkost_cent: b.leverkost_cent, totaal_cent: b.totaal_cent, regels: results,
+      subtotaal_cent: b.subtotaal_cent, korting_cent: b.korting_cent, kortingscode: b.kortingscode, leverkost_cent: b.leverkost_cent, totaal_cent: b.totaal_cent, regels: results,
     });
   });

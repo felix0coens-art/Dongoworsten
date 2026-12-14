@@ -6,6 +6,7 @@ import { maakBetaling } from '../../lib/mollie.js';
 import { testmodus, verlaagVoorraad } from '../../lib/betaling.js';
 import { verstuurBestelmails } from '../../lib/mail.js';
 import { maakFactuur } from '../../lib/factuur.js';
+import { kortingUitVerzoek, zoekKorting } from '../../lib/korting.js';
 
 function code() {
   const b = new Uint8Array(16);
@@ -28,7 +29,8 @@ export const onRequestPost = ({ request, env }) =>
     const klant = controleerKlant(body.klant, body.levering);
 
     const producten = await productenVoorMandje(env.DB, regels.map((r) => r.id));
-    const r = rekenMandje({ regels, producten, levering: body.levering, postcode: klant.postcode || null, instelling: levering });
+    const korting = await kortingUitVerzoek(env.DB, body.kortingscode, klant.email);
+    const r = rekenMandje({ regels, producten, levering: body.levering, postcode: klant.postcode || null, instelling: levering, korting });
     if (Object.keys(r.problemen).length) return json({ fout: Object.values(r.problemen)[0], problemen: r.problemen, mandje: r }, 409);
     const test = testmodus(env);
     if (!test && !env.MOLLIE_API_KEY) return fout(503, 'Online betalen is nog niet ingesteld. Probeer het later opnieuw.');
@@ -37,12 +39,25 @@ export const onRequestPost = ({ request, env }) =>
     const nieuw = await env.DB.prepare(
       `INSERT INTO bestellingen (nummer, status, levering, naam, email, telefoon, adres_straat, adres_postcode, adres_gemeente,
          opmerking, subtotaal_cent, leverkost_cent, totaal_cent, toegangscode,
-         bedrijf_naam, bedrijf_btw, bedrijf_straat, bedrijf_postcode, bedrijf_gemeente)
-       VALUES (?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+         bedrijf_naam, bedrijf_btw, bedrijf_straat, bedrijf_postcode, bedrijf_gemeente, kortingscode, korting_cent)
+       VALUES (?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     ).bind(`tijdelijk-${toegangscode}`, r.levering, klant.naam, klant.email, klant.telefoon,
       klant.straat || null, klant.postcode || null, klant.gemeente || null, klant.opmerking,
       r.subtotaal_cent, r.leverkost_cent, r.totaal_cent, toegangscode,
-      klant.bedrijf_naam, klant.bedrijf_btw, klant.bedrijf_straat, klant.bedrijf_postcode, klant.bedrijf_gemeente).first();
+      klant.bedrijf_naam, klant.bedrijf_btw, klant.bedrijf_straat, klant.bedrijf_postcode, klant.bedrijf_gemeente,
+      r.kortingscode?.code ?? null, r.korting_cent).first();
+
+    // Beperkte code? Tel opnieuw, nu met deze bestelling erbij. Wie het eerst was, krijgt de laatste plaats.
+    if (r.kortingscode && (korting.k.max_keer !== null || korting.k.per_klant)) {
+      const na = await zoekKorting(env.DB, r.kortingscode.code, klant.email, nieuw.id);
+      const teVeel = (korting.k.max_keer !== null && na.gebruikt > korting.k.max_keer) || (korting.k.per_klant && na.doorKlant > 1);
+      if (teVeel) {
+        await env.DB.prepare("UPDATE bestellingen SET status = 'mislukt', nummer = ?, notitie = 'Kortingscode was net op.' WHERE id = ?")
+          .bind(`mislukt-${toegangscode}`, nieuw.id).run();
+        const bericht = korting.k.per_klant && na.doorKlant > 1 ? 'Je hebt deze kortingscode al eens gebruikt.' : 'Deze kortingscode is net op.';
+        return json({ fout: bericht, problemen: { kortingscode: bericht } }, 409);
+      }
+    }
     const nummer = bestelnummer(nieuw.id);
     await env.DB.batch([
       env.DB.prepare('UPDATE bestellingen SET nummer = ? WHERE id = ?').bind(nummer, nieuw.id),

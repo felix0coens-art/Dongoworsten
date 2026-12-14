@@ -17,6 +17,8 @@ import * as beheerInstelling from './routes/api/beheer/instellingen/[sleutel].js
 import * as beheerBestellingen from './routes/api/beheer/bestellingen/index.js';
 import * as beheerBestelling from './routes/api/beheer/bestellingen/[id].js';
 import * as beheerOverzicht from './routes/api/beheer/overzicht.js';
+import * as beheerKortingscodes from './routes/api/beheer/kortingscodes/index.js';
+import * as beheerKortingscode from './routes/api/beheer/kortingscodes/[id].js';
 import * as mandje from './routes/api/mandje.js';
 import * as afrekenen from './routes/api/afrekenen.js';
 import * as mollieWebhook from './routes/api/mollie/webhook.js';
@@ -46,6 +48,8 @@ const ROUTES = [
   ['/api/beheer/bestellingen', beheerBestellingen],
   ['/api/beheer/bestellingen/:id', beheerBestelling],
   ['/api/beheer/overzicht', beheerOverzicht],
+  ['/api/beheer/kortingscodes', beheerKortingscodes],
+  ['/api/beheer/kortingscodes/:id', beheerKortingscode],
   ['/api/mandje', mandje],
   ['/api/afrekenen', afrekenen],
   ['/api/mollie/webhook', mollieWebhook],

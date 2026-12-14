@@ -45,12 +45,31 @@ function regelHtml(r, probleem) {
 
 /** "Nog € 12,50 tot gratis levering" + een knop die genoeg pakken bijlegt (van de worst die je het meest neemt). */
 function nogGratisHtml() {
-  const rest = berekening.gratis_vanaf_cent - berekening.subtotaal_cent;
+  const rest = berekening.gratis_vanaf_cent - berekening.gratis_basis_cent;
   const r = [...berekening.regels].sort((a, b) => b.aantal - a.aantal)[0];
-  const n = r ? Math.ceil(rest / r.prijs_cent) : 0;
+  // Telt de grens na een procentkorting, dan brengt een extra pak minder op dan zijn prijs.
+  const deel = berekening.kortingscode?.soort === 'procent' && berekening.subtotaal_cent ? berekening.gratis_basis_cent / berekening.subtotaal_cent : 1;
+  const n = r ? Math.ceil(rest / Math.max(1, r.prijs_cent * deel)) : 0;
   const knop = r && n >= 1 && n <= 5 && r.aantal + n <= 50
     ? `<button type="button" class="btn klein" data-meer="${r.id}" data-n="${n}">+ ${esc(aantalTekst(n, r.eenheid))} ${esc(r.naam)} (${euro(n * r.prijs_cent)})</button>` : '';
   return `<div class="nog-gratis"><p>Nog <strong>${euro(rest)}</strong> en de levering is gratis.</p>${knop}</div>`;
+}
+
+function kortingHtml(c) {
+  const k = berekening.kortingscode;
+  if (k) {
+    return `<div class="code-blok code-ok"><span><strong>${esc(k.code)}</strong><br><small>${esc(k.tekst)}</small></span>
+      <button type="button" class="code-weg" data-code-weg>Verwijderen</button></div>`;
+  }
+  const probleem = berekening.problemen.kortingscode;
+  return `<div class="code-blok veld${probleem ? ' fout' : ''}" data-veld="kortingscode">
+    <span>Kortingscode</span>
+    <div class="code-rij">
+      <input type="text" id="v-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" value="${esc(c.kortingscode || '')}" aria-label="Kortingscode">
+      <button type="button" class="btn ghost" data-code-toepassen>Toepassen</button>
+    </div>
+    ${probleem ? `<span class="melding">${esc(probleem)}</span><button type="button" class="code-weg" data-code-weg>Zonder code verder</button>` : ''}
+  </div>`;
 }
 
 function veld(naam, label, invoer, hulp = '') {
@@ -118,8 +137,10 @@ function render() {
     <aside class="kassa-zij">
       <div class="blok">
         <h2>Overzicht</h2>
+        ${kortingHtml(c)}
         <div class="totalen">
           <div><span>Worsten</span><span>${euro(berekening.subtotaal_cent)}</span></div>
+          ${berekening.korting_cent ? `<div class="korting"><span>Korting</span><span>− ${euro(berekening.korting_cent)}</span></div>` : ''}
           <div><span>${wijze === 'afhalen' ? 'Afhalen' : 'Levering'}</span><span>${berekening.leverkost_cent ? euro(berekening.leverkost_cent) : 'gratis'}</span></div>
           <div class="totaal"><span>Totaal</span><span>${euro(berekening.totaal_cent)}</span></div>
           <div class="klein"><span>Inclusief ${winkel.bedrijf?.btw_procent ?? 6} % btw</span></div>
@@ -147,6 +168,8 @@ function leesFormulier(form) {
   d.akkoord = !!form.akkoord?.checked;
   d.bedrijf = !!form.bedrijf?.checked;
   d.zelfde_adres = form.zelfde_adres ? form.zelfde_adres.checked : (vorig.zelfde_adres ?? true);
+  d.kortingscode = vorig.kortingscode || '';
+  d.levering = vorig.levering;
   return d;
 }
 
@@ -161,7 +184,7 @@ async function herreken({ direct = false } = {}) {
     const c = concept.lees();
     const keuze = form?.levering?.value || c.levering || null;
     try {
-      berekening = await api('/api/mandje', { methode: 'POST', body: { regels: m, levering: keuze, postcode: c.postcode || null } });
+      berekening = await api('/api/mandje', { methode: 'POST', body: { regels: m, levering: keuze, postcode: c.postcode || null, kortingscode: c.kortingscode || null, email: c.email || null } });
     } catch (e) {
       if (e.velden?.mandje) { mandje.leeg(); return leeg(); }
       kassa.innerHTML = `<p class="foutblok">${esc(e.bericht)}</p>`;
@@ -191,9 +214,17 @@ function toonFouten(velden = {}) {
 }
 
 // ---------- gebeurtenissen ----------
+function zetCode(code) {
+  const form = document.getElementById('afreken');
+  concept.bewaar({ ...(form ? leesFormulier(form) : concept.lees()), kortingscode: code });
+  herreken({ direct: true });
+}
+
 kassa.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.codeToepassen !== undefined) return zetCode(document.getElementById('v-code').value.trim());
+  if (b.dataset.codeWeg !== undefined) return zetCode('');
   const m = mandje.lees();
   const id = Number(b.dataset.min || b.dataset.plus || b.dataset.weg || b.dataset.meer);
   if (!id) return;
@@ -203,6 +234,11 @@ kassa.addEventListener('click', (e) => {
   else if (b.dataset.plus && r) mandje.zet(id, r.aantal + 1);
   else if (b.dataset.meer) mandje.voegToe(id, Number(b.dataset.n) || 1);
   herreken({ direct: true });
+});
+
+// Enter in het codevak past de code toe, in plaats van meteen te betalen.
+kassa.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.id === 'v-code') { e.preventDefault(); zetCode(e.target.value.trim()); }
 });
 
 // Een veld dat je aanpast, verliest zijn foutmelding.
@@ -241,7 +277,7 @@ kassa.addEventListener('submit', async (e) => {
   knop.disabled = true;
   knop.textContent = 'Even geduld…';
   try {
-    const r = await api('/api/afrekenen', { methode: 'POST', body: { regels: mandje.lees(), levering: form.levering.value, klant } });
+    const r = await api('/api/afrekenen', { methode: 'POST', body: { regels: mandje.lees(), levering: form.levering.value, klant, kortingscode: concept.lees().kortingscode || null } });
     if (!r.betaalUrl) throw { bericht: 'Betalen lukt nu even niet.' };
     location.href = r.betaalUrl;
   } catch (err) {

@@ -385,6 +385,10 @@ async function toonInstelling(sleutel) {
             ${veld('gratis_vanaf_cent', 'Gratis levering vanaf', `<span class="geld"><input type="text" inputmode="decimal" id="v-gratis" name="gratis" value="${centNaarVeld(w.gratis_vanaf_cent)}"></span>`, 'Leeg laten = nooit gratis.')}
             ${veld('minimum_cent', 'Minimaal bestelbedrag', `<span class="geld"><input type="text" inputmode="decimal" id="v-minimum" name="minimum" value="${centNaarVeld(w.minimum_cent)}"></span>`, '0 = geen minimum.')}
           </div>
+          <div class="veld" data-veld="gratis_na_korting"><span>Gratis levering: welk bedrag telt bij een kortingscode?</span>
+            <label class="schakel"><input type="radio" name="gratis_na_korting" value="na" ${w.gratis_na_korting !== false ? 'checked' : ''}><span>Het bedrag <strong>na</strong> de korting (wie door de korting onder de grens zakt, betaalt leverkost)</span></label>
+            <label class="schakel"><input type="radio" name="gratis_na_korting" value="voor" ${w.gratis_na_korting === false ? 'checked' : ''}><span>Het bedrag <strong>vóór</strong> de korting</span></label>
+          </div>
           ${veld('postcodes', 'Postcodes waar je levert', tekstVak('postcodes', (w.postcodes || []).join(', '), 'rows="3" placeholder="9000, 9030, 9031"'), 'Gescheiden door komma\'s of spaties. Leeg laten = overal in België.')}
           ${veld('leveren_info', 'Uitleg voor de klant', tekstVak('leveren_info', w.leveren_info))}
         </fieldset>
@@ -411,7 +415,7 @@ async function toonInstelling(sleutel) {
           ${veld('bestellen_vanaf', 'Bestellen kan pas vanaf', `<input type="datetime-local" id="v-vanaf" name="vanaf" value="${w.bestellen_vanaf ? esc(lokaal(w.bestellen_vanaf)) : ''}">`, 'Leeg laten = bestellen kan altijd. Tot dit moment toont de site bovenaan wanneer bestellen kan, en is bestellen uitgeschakeld.')}
         </fieldset>`,
       lees(f) {
-        const uit = { leveren_aan: f.leveren_aan.checked, afhalen_aan: f.afhalen_aan.checked, leveren_info: f.leveren_info.value, afhaal_adres: f.afhaal_adres.value, afhaal_info: f.afhaal_info.value };
+        const uit = { gratis_na_korting: f.gratis_na_korting.value !== 'voor', leveren_aan: f.leveren_aan.checked, afhalen_aan: f.afhalen_aan.checked, leveren_info: f.leveren_info.value, afhaal_adres: f.afhaal_adres.value, afhaal_info: f.afhaal_info.value };
         const fouten = {};
         uit.leverkost_cent = veldNaarCent(f.leverkost.value) ?? 0;
         uit.gratis_vanaf_cent = veldNaarCent(f.gratis.value);
@@ -613,7 +617,7 @@ function totalenHtml(lijst) {
   const leveren = echt.filter((b) => b.levering === 'leveren').length;
   return `<div class="cijfers">
       <div><span>Bestellingen</span><strong>${echt.length}</strong><small>${leveren} leveren · ${echt.length - leveren} afhalen</small></div>
-      <div><span>Omzet</span><strong>${euro(omzet)}</strong><small>waarvan ${euro(som((b) => b.leverkost_cent))} leverkosten</small></div>
+      <div><span>Omzet</span><strong>${euro(omzet)}</strong><small>waarvan ${euro(som((b) => b.leverkost_cent))} leverkosten${som((b) => b.korting_cent || 0) ? ` · na ${euro(som((b) => b.korting_cent || 0))} korting` : ''}</small></div>
       <div><span>Pakken</span><strong>${totPakken}</strong><small>${totNog} nog te verwerken</small></div>
       <div><span>Gemiddeld</span><strong>${echt.length ? euro(Math.round(omzet / echt.length)) : '–'}</strong><small>per bestelling</small></div>
     </div>
@@ -622,7 +626,7 @@ function totalenHtml(lijst) {
       <tbody>${rijen.map((x) => `<tr><td>${esc(x.naam)}${x.eenheid ? ` <small class="zacht">(${esc(x.eenheid.toLowerCase())})</small>` : ''}</td><td class="getal">${x.pakken}</td><td class="getal">${x.nog}</td><td class="getal">${euro(x.cent)}</td></tr>`).join('')}</tbody>
       <tfoot><tr><th>Totaal</th><th class="getal">${totPakken}</th><th class="getal">${totNog}</th><th class="getal">${euro(som((b) => b.subtotaal_cent))}</th></tr></tfoot>
     </table></div>` : ''}
-    <p class="zacht">Telt betaalde, klaargezette en geleverde bestellingen. "Nog te verwerken" = betaald maar nog niet klaargezet. Omzet per worst is zonder leverkosten.${test ? ` ${test} testbestelling${test > 1 ? 'en' : ''} niet meegeteld.` : ''}</p>`;
+    <p class="zacht">Telt betaalde, klaargezette en geleverde bestellingen. "Nog te verwerken" = betaald maar nog niet klaargezet. Omzet per worst is zonder leverkosten en vóór korting.${test ? ` ${test} testbestelling${test > 1 ? 'en' : ''} niet meegeteld.` : ''}</p>`;
 }
 let gekozenRonde = null;
 async function totalenBlok(doel) {
@@ -674,7 +678,8 @@ async function toonBestelling(id) {
       <fieldset><legend>Bestelling</legend>
         <div class="tabel" style="border:0"><table>
           <tbody>${b.regels.map((r) => `<tr><td>${esc(r.aantal)} ×</td><td style="white-space:normal">${esc(r.naam)}<br><small>${esc(r.eenheid)}</small></td><td class="getal">${euro(r.prijs_cent * r.aantal)}</td></tr>`).join('')}
-          <tr><td></td><td>${b.levering === 'afhalen' ? 'Afhalen' : 'Levering'}</td><td class="getal">${euro(b.leverkost_cent)}</td></tr>
+          ${b.korting_cent ? `<tr><td></td><td>Korting (${esc(b.kortingscode)})</td><td class="getal">− ${euro(b.korting_cent)}</td></tr>` : ''}
+          <tr><td></td><td>${b.levering === 'afhalen' ? 'Afhalen' : 'Levering'}${b.kortingscode && !b.korting_cent ? ` <small>(code ${esc(b.kortingscode)})</small>` : ''}</td><td class="getal">${euro(b.leverkost_cent)}</td></tr>
           <tr><td></td><td><strong>Totaal</strong></td><td class="getal"><strong>${euro(b.totaal_cent)}</strong></td></tr></tbody>
         </table></div>
       </fieldset>
@@ -756,6 +761,122 @@ async function toonFacturen(maand = new Date().toISOString().slice(0, 7), test =
   });
 }
 
+// =========================== KORTINGSCODES ===========================
+const SOORT_NAAM = { procent: 'Percentage', bedrag: 'Vast bedrag', levering: 'Gratis levering' };
+const kortingWat = (k) => (k.soort === 'procent' ? `${k.waarde} % op de worsten` : k.soort === 'bedrag' ? `${euro(k.waarde)} korting` : 'Gratis levering');
+function kortingVoorwaarden(k) {
+  const v = [];
+  if (k.tot) v.push(`t.e.m. ${datumTekst(k.tot)}`);
+  if (k.max_keer) v.push(`max. ${k.max_keer} keer`);
+  if (k.per_klant) v.push('1 keer per klant');
+  if (k.minimum_cent) v.push(`vanaf ${euro(k.minimum_cent)}`);
+  return v.join(' · ') || 'geen';
+}
+
+function kortingFormulier(k = null) {
+  const w = k || { soort: 'procent', waarde: '', tot: '', max_keer: null, per_klant: false, minimum_cent: 0, notitie: '' };
+  return `<form id="code-form" novalidate>
+    <fieldset><legend>${k ? `Code ${esc(k.code)} wijzigen` : 'Nieuwe kortingscode'}</legend>
+      <div class="rij2">
+        ${veld('code', 'Code', `<input type="text" id="v-code" name="code" maxlength="30" autocomplete="off" value="${esc(k?.code || '')}" ${k ? 'readonly' : 'placeholder="bv. KERST10"'} style="text-transform:uppercase">`, k ? 'De code zelf kan je niet meer wijzigen.' : '3 tot 30 letters, cijfers of streepjes. Hoofdletters of kleine letters maakt voor de klant niet uit.')}
+        <div class="veld" data-veld="soort"><span>Soort korting</span>
+          ${Object.entries(SOORT_NAAM).map(([s, n]) => `<label class="schakel"><input type="radio" name="soort" value="${s}" ${w.soort === s ? 'checked' : ''}><span>${n}</span></label>`).join('')}
+        </div>
+      </div>
+      <div class="rij2">
+        ${veld('waarde', '<span id="waarde-label">Hoeveel?</span>', `<span class="geld" id="waarde-vak"><input type="text" inputmode="decimal" id="v-waarde" name="waarde" value="${w.soort === 'bedrag' ? centNaarVeld(w.waarde) : esc(w.waarde || '')}"></span>`, '<span id="waarde-hulp"></span>')}
+        ${veld('minimum_cent', 'Minimum aan worsten', `<span class="geld"><input type="text" inputmode="decimal" id="v-min" name="minimum" value="${w.minimum_cent ? centNaarVeld(w.minimum_cent) : ''}"></span>`, 'Leeg laten = geen minimum. Zonder leverkost.')}
+        ${veld('tot', 'Geldig tot en met', `<input type="date" id="v-tot" name="tot" value="${esc(w.tot || '')}">`, 'Leeg laten = geen einddatum.')}
+        ${veld('max_keer', 'Maximum aantal keer', `<input type="number" min="1" id="v-max" name="max_keer" value="${w.max_keer ?? ''}">`, 'Voor alle klanten samen. Leeg laten = onbeperkt.')}
+      </div>
+      ${schakel('per_klant', w.per_klant, 'Eén keer per klant (gecontroleerd op e-mailadres)')}
+      ${veld('notitie', 'Notitie (alleen voor jou)', tekstInvoer('notitie', w.notitie, 'maxlength="300" placeholder="bv. Voor de kerstmarkt"'))}
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" type="submit">${k ? 'Wijzigingen bewaren' : 'Kortingscode aanmaken'}</button>
+        ${k ? '<button class="btn wit" type="button" id="code-annuleer">Annuleren</button>' : ''}
+      </div>
+    </fieldset>
+  </form>`;
+}
+
+async function toonKortingscodes(lijst = null, bewerk = null) {
+  if (!lijst) ({ kortingscodes: lijst } = await api('/api/beheer/kortingscodes'));
+  const k = bewerk ? lijst.find((x) => x.id === bewerk) : null;
+  app.innerHTML = `
+    <div class="kop"><h1>Kortingscodes</h1>
+      <p>Een klant typt de code in het mandje. De korting wordt altijd door de server uitgerekend. Er blijft altijd minstens € 1 te betalen.
+      Een code telt pas als gebruikt wanneer er betaald is; een bestelling die nog aan het betalen is, houdt een plaats een uur vast.</p></div>
+    ${kortingFormulier(k)}
+    <h2 style="margin-top:28px">Alle codes</h2>
+    ${lijst.length ? `<div class="tabel"><table>
+      <thead><tr><th>Code</th><th>Korting</th><th>Voorwaarden</th><th class="getal">Gebruikt</th><th>Aan</th><th></th></tr></thead>
+      <tbody>${lijst.map((x) => `<tr>
+        <td><strong>${esc(x.code)}</strong>${x.notitie ? `<br><small class="zacht">${esc(x.notitie)}</small>` : ''}</td>
+        <td>${esc(kortingWat(x))}</td>
+        <td style="white-space:normal">${esc(kortingVoorwaarden(x))}${x.tot && x.tot < dagBelgie() ? ' <span class="label uit">verlopen</span>' : ''}${x.max_keer && x.gebruikt >= x.max_keer ? ' <span class="label uit">op</span>' : ''}</td>
+        <td class="getal">${x.gebruikt}${x.max_keer ? ` / ${x.max_keer}` : ''}${x.korting_totaal_cent ? `<br><small class="zacht">${euro(x.korting_totaal_cent)} korting</small>` : ''}</td>
+        <td><label class="schakel"><input type="checkbox" data-actief="${x.id}" ${x.actief ? 'checked' : ''}><span>${x.actief ? 'aan' : 'uit'}</span></label></td>
+        <td style="white-space:nowrap"><button type="button" class="btn wit klein" data-bewerk="${x.id}">Wijzigen</button>
+          ${x.gebruikt ? '' : `<button type="button" class="btn gevaar klein" data-weg="${x.id}">Verwijderen</button>`}</td>
+      </tr>`).join('')}</tbody></table></div>`
+    : '<div class="leeg"><strong>Nog geen kortingscodes.</strong><span>Maak hierboven je eerste code aan.</span></div>'}`;
+
+  const form = document.getElementById('code-form');
+  const zetSoort = () => {
+    const s = form.soort.value;
+    document.getElementById('waarde-label').textContent = s === 'procent' ? 'Percentage' : s === 'bedrag' ? 'Bedrag' : 'Hoeveel?';
+    document.getElementById('waarde-hulp').textContent = s === 'procent' ? 'Bv. 10 voor 10 % op de worsten (niet op de levering).' : s === 'bedrag' ? 'Bv. 5,00. Gaat af van de worsten.' : '';
+    const vak = document.getElementById('waarde-vak');
+    vak.className = s === 'bedrag' ? 'geld' : s === 'procent' ? 'procent' : '';
+    form.waarde.closest('.veld').hidden = s === 'levering';
+  };
+  zetSoort();
+  form.addEventListener('change', (e) => { if (e.target.name === 'soort') { form.waarde.value = ''; zetSoort(); } });
+  document.getElementById('code-annuleer')?.addEventListener('click', () => toonKortingscodes(lijst));
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const soort = form.soort.value;
+    const fouten = {};
+    const body = { soort, per_klant: form.per_klant.checked, notitie: form.notitie.value, tot: form.tot.value, actief: k ? k.actief : true };
+    if (!k) body.code = form.code.value.trim();
+    if (soort === 'procent') { body.waarde = veldNaarGeheel(form.waarde.value); if (!body.waarde || Number.isNaN(body.waarde)) fouten.waarde = 'Vul een percentage in, bv. 10.'; }
+    else if (soort === 'bedrag') { body.waarde = veldNaarCent(form.waarde.value); if (!body.waarde || Number.isNaN(body.waarde)) fouten.waarde = 'Vul een bedrag in, bv. 5,00.'; }
+    else body.waarde = 0;
+    body.minimum_cent = veldNaarCent(form.minimum.value) ?? 0;
+    if (Number.isNaN(body.minimum_cent)) fouten.minimum_cent = 'Vul een bedrag in, bv. 30,00.';
+    body.max_keer = veldNaarGeheel(form.max_keer.value);
+    if (Number.isNaN(body.max_keer)) fouten.max_keer = 'Vul een getal in.';
+    if (Object.keys(fouten).length) { toonFouten(form, fouten); melding('Controleer de gemarkeerde velden.', true); return; }
+    const knop = form.querySelector('[type=submit]'); knop.disabled = true;
+    try {
+      const r = await api(k ? `/api/beheer/kortingscodes/${k.id}` : '/api/beheer/kortingscodes', { methode: k ? 'PUT' : 'POST', body });
+      melding(k ? 'Bewaard' : `Code ${body.code.toUpperCase()} aangemaakt`);
+      toonKortingscodes(r.kortingscodes);
+    } catch (err) { knop.disabled = false; toonFouten(form, err.velden); melding(err.bericht, true); }
+  });
+
+  app.querySelector('.tabel')?.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.bewerk) { toonKortingscodes(lijst, Number(b.dataset.bewerk)); window.scrollTo(0, 0); return; }
+    if (b.dataset.weg) {
+      if (b.dataset.zeker !== '1') { b.dataset.zeker = '1'; b.textContent = 'Zeker verwijderen?'; return; }
+      try { const r = await api(`/api/beheer/kortingscodes/${b.dataset.weg}`, { methode: 'DELETE' }); melding('Verwijderd'); toonKortingscodes(r.kortingscodes); }
+      catch (err) { melding(err.bericht, true); }
+    }
+  });
+  app.querySelector('.tabel')?.addEventListener('change', async (e) => {
+    const v = e.target.closest('[data-actief]');
+    if (!v) return;
+    const x = lijst.find((y) => y.id === Number(v.dataset.actief));
+    try {
+      const r = await api(`/api/beheer/kortingscodes/${x.id}`, { methode: 'PUT', body: { ...x, actief: v.checked } });
+      melding(v.checked ? `${x.code} staat aan` : `${x.code} staat uit`);
+      toonKortingscodes(r.kortingscodes);
+    } catch (err) { v.checked = !v.checked; melding(err.bericht, true); }
+  });
+}
+
 // =========================== NAVIGATIE ===========================
 let vorigeHash = location.hash;
 async function route() {
@@ -776,6 +897,7 @@ async function route() {
     else if (tab === 'bestellingen') await toonBestellingen();
     else if (tab === 'bestelling' && id) await toonBestelling(id);
     else if (tab === 'facturen') await toonFacturen();
+    else if (tab === 'korting') await toonKortingscodes();
     else if (tab === 'levering') await toonInstelling('levering');
     else if (tab === 'teksten') await toonInstelling('teksten');
     else if (tab === 'onderneming') await toonInstelling('bedrijf');

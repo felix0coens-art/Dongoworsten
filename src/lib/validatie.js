@@ -128,6 +128,7 @@ const INSTELLINGEN = {
       leveren_aan: bool(w.leveren_aan, 'leveren_aan', f),
       leverkost_cent: geheel(w.leverkost_cent, 'leverkost_cent', f, { min: 0, max: 10_000 }),
       gratis_vanaf_cent: geheel(w.gratis_vanaf_cent, 'gratis_vanaf_cent', f, { min: 0, max: 1_000_000, leegMag: true }),
+      gratis_na_korting: w.gratis_na_korting === undefined ? true : bool(w.gratis_na_korting, 'gratis_na_korting', f),
       minimum_cent: geheel(w.minimum_cent ?? 0, 'minimum_cent', f, { min: 0, max: 1_000_000 }),
       postcodes: postcodes(w.postcodes ?? [], f),
       leveren_info: tekst(w.leveren_info, 'leveren_info', f, { max: 1000 }),
@@ -178,6 +179,36 @@ const INSTELLINGEN = {
     return uit;
   },
 };
+
+// ---------- kortingscodes ----------
+
+/** Een kortingscode uit het beheer. Bij het wijzigen blijft de code zelf hetzelfde. */
+export function controleerKortingscode(k, { nieuw = true } = {}) {
+  if (!k || typeof k !== 'object') throw new Ongeldig({ _: 'Geen kortingscode ontvangen.' });
+  const f = {};
+  const uit = {
+    soort: ['procent', 'bedrag', 'levering'].includes(k.soort) ? k.soort : (f.soort = 'Kies een soort korting.', 'procent'),
+    actief: bool(k.actief ?? true, 'actief', f),
+    max_keer: geheel(k.max_keer, 'max_keer', f, { min: 1, max: 100_000, leegMag: true }),
+    per_klant: bool(k.per_klant ?? false, 'per_klant', f),
+    minimum_cent: geheel(k.minimum_cent ?? 0, 'minimum_cent', f, { min: 0, max: 1_000_000 }),
+    notitie: tekst(k.notitie, 'notitie', f, { max: 300 }),
+    tot: '',
+  };
+  if (nieuw) {
+    uit.code = String(k.code ?? '').toUpperCase().replace(/\s+/g, '');
+    if (!/^[A-Z0-9-]{3,30}$/.test(uit.code)) f.code = 'Gebruik 3 tot 30 letters, cijfers of streepjes, zonder spaties.';
+  }
+  if (uit.soort === 'procent') uit.waarde = geheel(k.waarde, 'waarde', f, { min: 1, max: 100 });
+  else if (uit.soort === 'bedrag') uit.waarde = geheel(k.waarde, 'waarde', f, { min: 1, max: 100_000 });
+  else uit.waarde = 0;
+  if (k.tot !== undefined && k.tot !== null && k.tot !== '') {
+    if (typeof k.tot === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k.tot) && !Number.isNaN(Date.parse(`${k.tot}T00:00:00Z`))) uit.tot = k.tot;
+    else f.tot = 'Ongeldige datum.';
+  }
+  if (Object.keys(f).length) throw new Ongeldig(f);
+  return uit;
+}
 
 export const INSTELLING_SLEUTELS = Object.keys(INSTELLINGEN);
 
