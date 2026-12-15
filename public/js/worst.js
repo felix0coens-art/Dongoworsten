@@ -42,7 +42,7 @@ function render(p, winkel, anderen) {
   const namen = new Map(winkel.allergenen.map((a) => [a.sleutel, a.naam]));
   const l = winkel.levering;
   const keuze = snelkeuze(l);
-  document.title = `${p.naam} · Dongo Worsten`;
+  document.title = `${p.naam} · ambachtelijke worst · Dongo Worsten`;
   const stappen = p.bereiden.split('\n').map((s) => s.trim()).filter(Boolean);
 
   doel.innerHTML = `
