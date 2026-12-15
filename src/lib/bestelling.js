@@ -162,3 +162,11 @@ export function euro(cent) {
 export function bestelnummer(id, datum = new Date()) {
   return `DW-${datum.getUTCFullYear()}-${String(id).padStart(4, '0')}`;
 }
+
+/**
+ * Leverinstelling voor een handmatige bestelling uit het beheer: de winkel beslist zelf,
+ * dus geen postcodelijst, geen minimum en leveren/afhalen kan altijd. De leverkost blijft dezelfde als op de site.
+ */
+export function handmatigeInstelling(instelling) {
+  return { ...instelling, leveren_aan: true, afhalen_aan: true, minimum_cent: 0, postcodes: [] };
+}

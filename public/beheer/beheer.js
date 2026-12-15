@@ -618,9 +618,11 @@ function totalenHtml(lijst) {
   const totPakken = rijen.reduce((t, x) => t + x.pakken, 0);
   const totNog = rijen.reduce((t, x) => t + x.nog, 0);
   const leveren = echt.filter((b) => b.levering === 'leveren').length;
+  const hand = echt.filter((b) => b.mollie_status === 'handmatig');
+  const handOmzet = hand.reduce((t, b) => t + b.totaal_cent - (b.worsten_terug_cent || 0) - leverTerug(b), 0);
   return `<div class="cijfers">
       <div><span>Bestellingen</span><strong>${echt.length}</strong><small>${leveren} leveren · ${echt.length - leveren} afhalen</small></div>
-      <div><span>Omzet</span><strong>${euro(omzet)}</strong><small>waarvan ${euro(som((b) => b.leverkost_cent - leverTerug(b)))} leverkosten${som((b) => b.korting_cent || 0) ? ` · na ${euro(som((b) => b.korting_cent || 0))} korting` : ''}</small></div>
+      <div><span>Omzet</span><strong>${euro(omzet)}</strong><small>waarvan ${euro(som((b) => b.leverkost_cent - leverTerug(b)))} leverkosten${som((b) => b.korting_cent || 0) ? ` · na ${euro(som((b) => b.korting_cent || 0))} korting` : ''}${hand.length ? `<br>waarvan ${euro(handOmzet)} zonder factuur (${hand.length} handmatig)` : ''}</small></div>
       <div><span>Pakken</span><strong>${totPakken}</strong><small>${totNog} nog te verwerken</small></div>
       <div><span>Gemiddeld</span><strong>${echt.length ? euro(Math.round(omzet / echt.length)) : '–'}</strong><small>per bestelling</small></div>
     </div>
@@ -650,17 +652,117 @@ async function totalenBlok(doel) {
 async function toonBestellingen(status = 'betaald') {
   const { bestellingen } = await api(`/api/beheer/bestellingen${status ? `?status=${status}` : ''}`);
   app.innerHTML = `
-    <div class="kop"><h1>Bestellingen</h1></div>
+    <div class="kop"><h1>Bestellingen</h1><a class="btn" href="#bestelling/nieuw">Bestelling toevoegen</a></div>
     <section class="totalen" id="totalen"><p class="laden">Totalen laden…</p></section>
     <h2>Lijst</h2>
     <div class="filters" data-status-filters>${Object.entries(STATUS_NAAM).map(([k, n]) => `<button type="button" data-status="${k}" aria-pressed="${k === status}">${n}</button>`).join('')}</div>
     ${bestellingen.length ? `<div class="tabel"><table>
       <thead><tr><th>Nummer</th><th>Datum</th><th>Klant</th><th>Levering</th><th>Status</th><th class="getal">Totaal</th></tr></thead>
-      <tbody>${bestellingen.map((b) => `<tr><td><a href="#bestelling/${b.id}">${esc(b.nummer)}</a></td><td>${esc(b.aangemaakt.slice(0, 16))}</td><td>${esc(b.naam)}</td><td>${b.levering === 'afhalen' ? 'Afhalen' : esc(`${b.adres_postcode ?? ''} ${b.adres_gemeente ?? ''}`)}</td><td>${esc(STATUS_NAAM[b.status] || b.status)}${b.mollie_status === 'test' ? ' <span class="label uit">test</span>' : ''}</td><td class="getal">${euro(b.totaal_cent)}</td></tr>`).join('')}</tbody>
+      <tbody>${bestellingen.map((b) => `<tr><td><a href="#bestelling/${b.id}">${esc(b.nummer)}</a></td><td>${esc(b.aangemaakt.slice(0, 16))}</td><td>${esc(b.naam)}</td><td>${b.levering === 'afhalen' ? 'Afhalen' : esc(`${b.adres_postcode ?? ''} ${b.adres_gemeente ?? ''}`)}</td><td>${esc(STATUS_NAAM[b.status] || b.status)}${b.mollie_status === 'test' ? ' <span class="label uit">test</span>' : ''}${b.mollie_status === 'handmatig' ? ' <span class="label">handmatig</span>' : ''}</td><td class="getal">${euro(b.totaal_cent)}</td></tr>`).join('')}</tbody>
     </table></div>`
     : `<div class="leeg"><strong>Geen bestellingen${status ? ` met status "${esc(STATUS_NAAM[status])}"` : ''}.</strong><span>Betaalde bestellingen verschijnen hier vanzelf.</span></div>`}`;
   app.querySelector('.filters[data-status-filters]').addEventListener('click', (e) => { const s = e.target.dataset.status; if (s !== undefined) toonBestellingen(s); });
   totalenBlok(document.getElementById('totalen')).catch(() => { document.getElementById('totalen').innerHTML = '<p class="foutblok">De totalen konden niet geladen worden.</p>'; });
+}
+
+// ---- Handmatige bestelling (zonder factuur) ----
+async function toonNieuweBestelling() {
+  const [{ producten: alle }, { instellingen }] = await Promise.all([api('/api/beheer/producten'), api('/api/beheer/instellingen')]);
+  const producten = alle.filter((p) => p.zichtbaar);
+  const lev = instellingen.levering || {};
+  const standaard = lev.leveren_aan || !lev.afhalen_aan ? 'leveren' : 'afhalen';
+  app.innerHTML = `
+    <a class="terug" href="#bestellingen">← Alle bestellingen</a>
+    <div class="kop"><h1>Bestelling toevoegen</h1>
+      <p>Voor een bestelling via telefoon, op de markt of van familie. Ze krijgt <b>geen factuur</b>, de voorraad daalt meteen en ze komt in de bestellijst met het label "handmatig". De prijs wordt berekend zoals op de site.</p></div>
+    <form id="formulier" novalidate>
+      <fieldset><legend>Worsten</legend>
+        <div class="veld" data-veld="mandje">
+        ${producten.length ? `<div class="tabel"><table><thead><tr><th>Product</th><th class="getal">Prijs</th><th class="getal">Voorraad</th><th class="getal">Aantal</th></tr></thead>
+          <tbody>${producten.map((p) => `<tr><td style="white-space:normal">${esc(p.naam)}${p.eenheid ? ` <small class="zacht">(${esc(p.eenheid.toLowerCase())})</small>` : ''}</td>
+            <td class="getal">${euro(p.prijs_cent)}</td><td class="getal">${p.voorraad === null ? '–' : p.voorraad}</td>
+            <td class="getal"><input type="number" inputmode="numeric" min="0" max="${p.voorraad === null ? 50 : Math.min(50, p.voorraad)}" step="1" value="0" data-product="${p.id}" aria-label="Aantal ${esc(p.naam)}" style="width:80px;text-align:right" ${p.voorraad === 0 ? 'disabled' : ''}></td></tr>`).join('')}</tbody></table></div>`
+          : '<p>Er staan geen producten op zichtbaar.</p>'}
+        </div>
+      </fieldset>
+      <fieldset><legend>Levering</legend>
+        <div class="veld" data-veld="levering" style="display:flex;gap:18px;flex-wrap:wrap">
+          <label class="schakel"><input type="radio" name="levering" value="leveren" ${standaard === 'leveren' ? 'checked' : ''}><span>Leveren</span></label>
+          <label class="schakel"><input type="radio" name="levering" value="afhalen" ${standaard === 'afhalen' ? 'checked' : ''}><span>Afhalen</span></label>
+        </div>
+        <span class="hulp">De postcodelijst, het minimumbedrag en of leveren/afhalen aan staat, gelden hier niet: jij beslist.</span>
+      </fieldset>
+      <fieldset><legend>Klant</legend>
+        ${veld('naam', 'Naam', tekstInvoer('naam', '', 'maxlength="100" autocomplete="off"'))}
+        <div class="rij2">
+          ${veld('email', 'E-mail', '<input type="email" id="v-email" name="email" maxlength="200" autocomplete="off">')}
+          ${veld('telefoon', 'Telefoon', '<input type="tel" id="v-telefoon" name="telefoon" maxlength="30" autocomplete="off">')}
+        </div>
+        <div id="adres">
+          ${veld('straat', 'Straat en huisnummer', tekstInvoer('straat', '', 'maxlength="150" autocomplete="off"'))}
+          <div class="rij2">
+            ${veld('postcode', 'Postcode', tekstInvoer('postcode', '', 'maxlength="4" inputmode="numeric" autocomplete="off"'))}
+            ${veld('gemeente', 'Gemeente', tekstInvoer('gemeente', '', 'maxlength="80" autocomplete="off"'))}
+          </div>
+        </div>
+        ${veld('opmerking', 'Opmerking van de klant (optioneel)', tekstVak('opmerking', '', 'maxlength="500"'), 'Komt ook in de bevestigingsmail.')}
+      </fieldset>
+      <fieldset><legend>Totaal</legend>
+        <div id="hand-totaal"><p class="zacht">Kies eerst een aantal.</p></div>
+        ${schakel('mail', true, 'Stuur de klant een bevestigingsmail (zonder factuur en zonder iets over betalen)')}
+        <div style="margin-top:14px"><button class="btn" type="submit" id="bewaarknop">Bestelling toevoegen</button></div>
+      </fieldset>
+    </form>`;
+  const form = document.getElementById('formulier');
+  const regels = () => [...form.querySelectorAll('[data-product]')].map((i) => ({ id: Number(i.dataset.product), aantal: Number(i.value) })).filter((r) => Number.isInteger(r.aantal) && r.aantal > 0);
+  const levering = () => form.querySelector('input[name="levering"]:checked')?.value;
+  const adres = () => { document.getElementById('adres').hidden = levering() !== 'leveren'; };
+  adres();
+  let teller = 0, wacht;
+  async function rekenen() {
+    const doel = document.getElementById('hand-totaal');
+    if (!doel) return; // intussen weggeklikt
+    const r = regels();
+    if (!r.length) { doel.innerHTML = '<p class="zacht">Kies eerst een aantal.</p>'; return; }
+    const mijn = ++teller;
+    try {
+      const { mandje: m } = await api('/api/beheer/bestellingen', { methode: 'POST', body: { nakijken: true, regels: r, levering: levering() } });
+      if (mijn !== teller || !doel.isConnected) return;
+      const fouten = Object.values(m.problemen || {});
+      doel.innerHTML = `<div class="tabel" style="border:0"><table><tbody>
+        ${m.regels.map((l) => `<tr><td>${l.aantal} ×</td><td style="white-space:normal">${esc(l.naam)}</td><td class="getal">${euro(l.prijs_cent * l.aantal)}</td></tr>`).join('')}
+        <tr><td></td><td>${m.levering === 'afhalen' ? 'Afhalen' : 'Levering'}</td><td class="getal">${m.leverkost_cent ? euro(m.leverkost_cent) : 'gratis'}</td></tr>
+        <tr><td></td><td><strong>Totaal</strong></td><td class="getal"><strong>${euro(m.totaal_cent)}</strong></td></tr></tbody></table></div>
+        ${fouten.length ? `<p class="foutblok">${fouten.map(esc).join('<br>')}</p>` : ''}`;
+    } catch (err) { if (mijn === teller) doel.innerHTML = `<p class="foutblok">${esc(err.bericht)}</p>`; }
+  }
+  form.addEventListener('input', (e) => {
+    if (e.target.name === 'levering') adres();
+    if (e.target.dataset.product !== undefined || e.target.name === 'levering') { clearTimeout(wacht); wacht = setTimeout(rekenen, 250); }
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    toonFouten(form, {});
+    const knop = document.getElementById('bewaarknop');
+    const v = (n) => form.elements[n].value;
+    const r = regels();
+    if (!r.length) { toonFouten(form, { mandje: 'Kies minstens één worst.' }); return; }
+    knop.disabled = true;
+    try {
+      const uit = await api('/api/beheer/bestellingen', { methode: 'POST', body: {
+        regels: r, levering: levering(), mail: form.elements.mail.checked,
+        klant: { naam: v('naam'), email: v('email'), telefoon: v('telefoon'), straat: v('straat'), postcode: v('postcode'), gemeente: v('gemeente'), opmerking: v('opmerking') },
+      } });
+      clearTimeout(wacht); teller++;
+      melding(`Bestelling ${uit.nummer} toegevoegd${uit.gemaild ? ', bevestigingsmail verstuurd' : ''}.`);
+      location.hash = `#bestelling/${uit.id}`;
+    } catch (err) {
+      knop.disabled = false;
+      if (err.velden) toonFouten(form, err.velden);
+      melding(err.bericht, true);
+      rekenen();
+    }
+  });
 }
 
 async function toonBestelling(id) {
@@ -668,8 +770,8 @@ async function toonBestelling(id) {
   const KNOP = { klaargezet: 'Klaargezet', geleverd: b.levering === 'afhalen' ? 'Afgehaald' : 'Geleverd', betaald: 'Terug naar "te verwerken"', geannuleerd: 'Annuleren' };
   app.innerHTML = `
     <a class="terug" href="#bestellingen">← Alle bestellingen</a>
-    <div class="kop"><h1>${esc(b.nummer)}</h1><span class="label ${b.status === 'betaald' ? 'aan' : ''}">${esc(STATUS_NAAM[b.status] || b.status)}</span>
-      <p>Besteld op ${esc(b.aangemaakt.slice(0, 16))}${b.betaald_op ? ` · betaald op ${esc(b.betaald_op.slice(0, 16))}` : ''} · Mollie: ${esc(b.mollie_status || '–')}${['betaald', 'klaargezet', 'geleverd'].includes(b.status) ? ` · Bevestigingsmail: ${b.mails_verstuurd ? 'verstuurd' : 'nog niet verstuurd'}` : ''}</p></div>
+    <div class="kop"><h1>${esc(b.nummer)}</h1><span class="label ${b.status === 'betaald' ? 'aan' : ''}">${esc(STATUS_NAAM[b.status] || b.status)}</span>${b.mollie_status === 'handmatig' ? ' <span class="label">Handmatig · geen factuur</span>' : ''}
+      <p>${b.mollie_status === 'handmatig' ? `Toegevoegd op ${esc(b.aangemaakt.slice(0, 16))}` : `Besteld op ${esc(b.aangemaakt.slice(0, 16))}${b.betaald_op ? ` · betaald op ${esc(b.betaald_op.slice(0, 16))}` : ''} · Mollie: ${esc(b.mollie_status || '–')}`}${['betaald', 'klaargezet', 'geleverd'].includes(b.status) ? ` · Bevestigingsmail: ${b.mails_verstuurd ? 'verstuurd' : 'nog niet verstuurd'}` : ''}</p></div>
     <div class="rij2" style="align-items:start">
       <fieldset><legend>Klant</legend>
         <div><strong>${esc(b.naam)}</strong><br><a href="mailto:${esc(b.email)}">${esc(b.email)}</a><br><a href="tel:${esc(b.telefoon.replace(/[^0-9+]/g, ''))}">${esc(b.telefoon)}</a></div>
@@ -696,7 +798,8 @@ async function toonBestelling(id) {
         <div style="display:flex;gap:10px;flex-wrap:wrap" id="statusknoppen">
           ${b.mag_naar.map((s) => `<button type="button" class="btn ${s === 'geannuleerd' ? 'gevaar' : s === 'betaald' ? 'wit' : ''}" data-naar="${s}">${esc(KNOP[s] || s)}</button>`).join('')}
         </div>
-        ${b.mag_naar.includes('geannuleerd') && b.status !== 'open' ? `<span class="hulp">Annuleren betaalt niet automatisch terug. Dat doe je in je Mollie-dashboard.${b.factuur ? ' Er is al een factuur: maak in Accountable een creditnota.' : ''}</span>` : ''}
+        ${b.mag_naar.includes('geannuleerd') && b.mollie_status === 'handmatig' ? '<span class="hulp">Annuleren zet de voorraad vanzelf terug.</span>' : ''}
+        ${b.mag_naar.includes('geannuleerd') && b.status !== 'open' && b.mollie_status !== 'handmatig' ? `<span class="hulp">Annuleren betaalt niet automatisch terug. Dat doe je in je Mollie-dashboard.${b.factuur ? ' Er is al een factuur: maak in Accountable een creditnota.' : ''}</span>` : ''}
       </fieldset>
     </form>
     ${bewaarBalk('Notitie bewaren')}`;
@@ -1137,6 +1240,7 @@ async function route() {
   try {
     if (tab === 'product' && id) await toonProduct(id);
     else if (tab === 'bestellingen') await toonBestellingen();
+    else if (tab === 'bestelling' && id === 'nieuw') await toonNieuweBestelling();
     else if (tab === 'bestelling' && id) await toonBestelling(id);
     else if (tab === 'facturen') await toonFacturen();
     else if (tab === 'korting') await toonKortingscodes();

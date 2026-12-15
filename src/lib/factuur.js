@@ -38,6 +38,8 @@ export async function maakFactuur(env, b) {
   const bestaand = await env.DB.prepare('SELECT * FROM facturen WHERE bestelling_id = ?').bind(b.id).first();
   if (bestaand) return bestaand;
   if (!['betaald', 'klaargezet', 'geleverd'].includes(b.status)) return null;
+  // Handmatige bestellingen uit het beheer krijgen nooit een factuur.
+  if (b.mollie_status === 'handmatig') return null;
 
   const { bedrijf } = await leesInstellingen(env.DB, ['bedrijf']);
   const { results: regels } = await env.DB.prepare('SELECT naam, eenheid, prijs_cent, aantal FROM bestelregels WHERE bestelling_id = ? ORDER BY id').bind(b.id).all();

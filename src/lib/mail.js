@@ -105,6 +105,7 @@ export function mailKlant(b, regels, { bedrijf, levering }, siteUrl, factuur = n
   const voornaam = String(b.naam).split(' ')[0];
   const moment = momentVan(b, levering);
   const test = b.mollie_status === 'test';
+  const intro = test ? 'Je testbestelling is ontvangen.' : b.mollie_status === 'handmatig' ? 'Je bestelling is genoteerd.' : 'Je betaling is gelukt.';
   const plaats = b.levering === 'afhalen'
     ? `<p><strong>Afhalen</strong><br>${esc(levering?.afhaal_adres)}${levering?.afhaal_info ? `<br>${esc(levering.afhaal_info)}` : ''}</p>`
     : `<p><strong>Leveren aan</strong><br>${esc(b.naam)}<br>${esc(b.adres_straat)}<br>${esc(b.adres_postcode)} ${esc(b.adres_gemeente)}</p>`;
@@ -115,7 +116,7 @@ export function mailKlant(b, regels, { bedrijf, levering }, siteUrl, factuur = n
 
   const html = omhulsel(`Bedankt, ${voornaam}!`, `
     ${test ? TEST_BANNER : ''}
-    <p>${test ? 'Je testbestelling is ontvangen.' : 'Je betaling is gelukt.'} Dit is je bestelling <strong>${esc(b.nummer)}</strong>:</p>
+    <p>${intro} Dit is je bestelling <strong>${esc(b.nummer)}</strong>:</p>
     ${regelsTabel(b, regels)}
     ${plaats}
     ${moment ? `<p><strong>${b.levering === 'afhalen' ? 'Afhalen' : 'Levering'}:</strong> ${esc(moment)}</p>` : ''}
@@ -125,7 +126,7 @@ export function mailKlant(b, regels, { bedrijf, levering }, siteUrl, factuur = n
 
   const tekst = [
     ...(test ? ['TESTBESTELLING: er werd niets betaald en er wordt niets geleverd.', ''] : []),
-    `Bedankt, ${voornaam}!`, '', `${test ? 'Je testbestelling is ontvangen.' : 'Je betaling is gelukt.'} Dit is je bestelling ${b.nummer}:`, '', regelsTekst(b, regels), '',
+    `Bedankt, ${voornaam}!`, '', `${intro} Dit is je bestelling ${b.nummer}:`, '', regelsTekst(b, regels), '',
     b.levering === 'afhalen' ? `Afhalen: ${levering?.afhaal_adres || ''}` : `Leveren aan: ${b.adres_straat}, ${b.adres_postcode} ${b.adres_gemeente}`,
     moment ? `${b.levering === 'afhalen' ? 'Afhalen' : 'Levering'}: ${moment}` : '',
     '', b.levering === 'afhalen' ? (moment ? 'Kom je worsten dan afhalen.' : 'We nemen contact met je op om een afhaalmoment af te spreken.') : `${moment ? 'Je krijgt nog een bericht met het precieze levermoment.' : 'We nemen contact met je op om een levermoment af te spreken.'} Je worsten komen diepgevroren aan.`,
@@ -174,7 +175,8 @@ export async function verstuurBestelmails(env, eigenUrl, b, siteUrl) {
   const klant = mailKlant(b, regels, inst, siteUrl, factuur);
   // Iedereen krijgt de factuur als PDF in de bijlage; bedrijven ontvangen ze daarnaast via Peppol.
   await verstuur(env, eigenUrl, { naar: b.email, ...klant, antwoordAan: winkelAdres, sleutel: `bestelling-${b.id}-klant`, bijlagen: pdf });
-  if (winkelAdres) {
+  // Een handmatige bestelling gaf de winkel zelf in: geen melding naar de winkel.
+  if (winkelAdres && b.mollie_status !== 'handmatig') {
     const winkel = mailWinkel(b, regels, siteUrl, factuur, inst.levering);
     await verstuur(env, eigenUrl, { naar: winkelAdres, ...winkel, antwoordAan: b.email, sleutel: `bestelling-${b.id}-winkel`, bijlagen: pdf });
   }

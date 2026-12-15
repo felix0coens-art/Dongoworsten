@@ -44,6 +44,15 @@ export const onRequestPatch = ({ params, request, env }) =>
       if (f) throw new Ongeldig({ status: 'Deze bestelling heeft een factuur. Annuleer via "Bestelling aanpassen", dan komt er een creditnota.' });
     }
     const notitie = w.notitie === undefined ? b.notitie : String(w.notitie).slice(0, 2000);
-    await env.DB.prepare('UPDATE bestellingen SET status = ?, notitie = ? WHERE id = ?').bind(status, notitie, b.id).run();
+    // Alleen als de status nog dezelfde is, zodat twee keer tegelijk annuleren maar één keer telt.
+    const u = await env.DB.prepare('UPDATE bestellingen SET status = ?, notitie = ? WHERE id = ? AND status = ?').bind(status, notitie, b.id, b.status).run();
+    if (u.meta.changes === 0) return fout(409, 'Deze bestelling is net gewijzigd. Herlaad de pagina.');
+    // Handmatige bestelling geannuleerd: de voorraad ging er vanzelf af, dus komt ze ook vanzelf terug.
+    if (status === 'geannuleerd' && b.status !== 'geannuleerd' && b.mollie_status === 'handmatig') {
+      const { results } = await env.DB.prepare('SELECT product_id, aantal FROM bestelregels WHERE bestelling_id = ? AND product_id IS NOT NULL').bind(b.id).all();
+      if (results.length) {
+        await env.DB.batch(results.map((r) => env.DB.prepare('UPDATE producten SET voorraad = voorraad + ? WHERE id = ? AND voorraad IS NOT NULL').bind(r.aantal, r.product_id)));
+      }
+    }
     return json({ ok: true, status, notitie });
   });
