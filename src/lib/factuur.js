@@ -91,7 +91,8 @@ const datumNl = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.sl
 export async function factuurPdf(f) {
   const g = JSON.parse(f.gegevens);
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`Factuur ${f.nummer}`);
+  const credit = g.soort === 'creditnota';
+  pdf.setTitle(`${credit ? 'Creditnota' : 'Factuur'} ${f.nummer}`);
   pdf.setAuthor(g.verkoper.naam);
   const page = pdf.addPage([595.28, 841.89]); // A4
   const gewoon = await pdf.embedFont(StandardFonts.Helvetica);
@@ -114,19 +115,22 @@ export async function factuurPdf(f) {
 
   let y = 790;
   tekst(g.verkoper.naam.toUpperCase(), L, y, { font: vet, grootte: 11, kleur: roze });
-  tekst(g.test ? 'TESTFACTUUR' : 'FACTUUR', R, y, { font: vet, grootte: 20, rechts: true });
+  tekst(credit ? (g.test ? 'TESTCREDITNOTA' : 'CREDITNOTA') : (g.test ? 'TESTFACTUUR' : 'FACTUUR'), R, y, { font: vet, grootte: 20, rechts: true });
   y -= 18;
   for (const r of [g.verkoper.eigenaar, g.verkoper.adres, g.verkoper.btw && `Btw ${g.verkoper.btw}`, g.verkoper.email, g.verkoper.telefoon].filter(Boolean)) {
     tekst(r, L, y, { grootte: 9, kleur: grijs }); y -= 12;
   }
 
   let ry = 772;
-  for (const [k, v] of [['Factuurnummer', f.nummer], ['Factuurdatum', datumNl(f.datum)], ['Bestelling', g.bestelnummer], ['Betaald op', datumNl(g.betaald_op)]]) {
+  const meta = credit
+    ? [['Creditnotanummer', f.nummer], ['Datum', datumNl(f.datum)], ['Op factuur', g.factuur_nummer], ['Factuurdatum', datumNl(g.factuur_datum)], ['Bestelling', g.bestelnummer]]
+    : [['Factuurnummer', f.nummer], ['Factuurdatum', datumNl(f.datum)], ['Bestelling', g.bestelnummer], ['Betaald op', datumNl(g.betaald_op)]];
+  for (const [k, v] of meta) {
     tekst(k, 400, ry, { grootte: 9, kleur: grijs }); tekst(v, R, ry, { font: vet, grootte: 9, rechts: true }); ry -= 13;
   }
 
   y = Math.min(y, ry) - 24;
-  tekst('Factuur aan', L, y, { font: vet, grootte: 9, kleur: grijs }); y -= 14;
+  tekst(credit ? 'Creditnota aan' : 'Factuur aan', L, y, { font: vet, grootte: 9, kleur: grijs }); y -= 14;
   tekst(g.klant.naam, L, y, { font: vet, grootte: 11 }); y -= 14;
   for (const r of [g.klant.contact && `t.a.v. ${g.klant.contact}`, ...(g.klant.adres || []), g.klant.btw && `Btw ${g.klant.btw}`].filter(Boolean)) {
     tekst(r, L, y); y -= 13;
@@ -135,8 +139,13 @@ export async function factuurPdf(f) {
   if (g.test) {
     y -= 8;
     page.drawRectangle({ x: L, y: y - 6, width: R - L, height: 22, color: rgb(0.98, 0.89, 0.91) });
-    tekst('TESTBESTELLING: er werd niets betaald. Deze factuur telt niet mee in de boekhouding.', L + 8, y, { font: vet, grootte: 9 });
+    tekst(`TESTBESTELLING: er werd niets betaald. Deze ${credit ? 'creditnota' : 'factuur'} telt niet mee in de boekhouding.`, L + 8, y, { font: vet, grootte: 9 });
     y -= 20;
+  }
+
+  if (credit && g.reden) {
+    y -= 10;
+    for (const d of breek(`Reden: ${g.reden}`, gewoon, 10, R - L)) { tekst(d, L, y); y -= 13; }
   }
 
   // tabel
@@ -158,22 +167,26 @@ export async function factuurPdf(f) {
   };
   for (const r of g.regels) regel(r.naam, r.eenheid, String(r.aantal), euro(r.prijs_cent), euro(r.totaal_cent));
   if (g.korting_cent) regel('Korting', g.kortingscode ? `Kortingscode ${g.kortingscode}` : '', '1', `- ${euro(g.korting_cent)}`, `- ${euro(g.korting_cent)}`);
-  regel(g.levering === 'afhalen' ? 'Afhalen' : 'Levering', g.kortingscode && !g.korting_cent && g.levering === 'leveren' && !g.leverkost_cent ? `Gratis met kortingscode ${g.kortingscode}` : '', '1', euro(g.leverkost_cent), euro(g.leverkost_cent));
+  if (credit) { if (g.leverkost_cent) regel('Levering', 'Leverkost terug', '1', euro(g.leverkost_cent), euro(g.leverkost_cent)); }
+  else regel(g.levering === 'afhalen' ? 'Afhalen' : 'Levering', g.kortingscode && !g.korting_cent && g.levering === 'leveren' && !g.leverkost_cent ? `Gratis met kortingscode ${g.kortingscode}` : '', '1', euro(g.leverkost_cent), euro(g.leverkost_cent));
 
   page.drawLine({ start: { x: L, y: y + 4 }, end: { x: R, y: y + 4 }, thickness: 0.5, color: grijs }); y -= 12;
   for (const [k, v, isVet] of [
     [`Maatstaf van heffing ${f.btw_procent} %`, euro(f.maatstaf_cent)],
     [`Btw ${f.btw_procent} %`, euro(f.btw_cent)],
-    ['Totaal', euro(f.totaal_cent), true],
+    [credit ? 'Totaal terug' : 'Totaal', euro(f.totaal_cent), true],
   ]) {
     tekst(k, kol.prijs, y, { font: isVet ? vet : gewoon, grootte: isVet ? 12 : 10, rechts: true });
     tekst(v, kol.totaal, y, { font: isVet ? vet : gewoon, grootte: isVet ? 12 : 10, rechts: true });
     y -= isVet ? 18 : 14;
   }
   y -= 10;
-  tekst(g.test ? 'Niet betaald (testbestelling).' : !f.totaal_cent ? 'Gratis met een kortingscode. Er is niets te betalen.' : `Volledig betaald via de webwinkel op ${datumNl(g.betaald_op)}. Er is niets meer te betalen.`, L, y, { grootte: 9 });
+  if (credit) {
+    tekst(g.test ? 'Testcreditnota: er wordt niets teruggestort.' : `Dit bedrag wordt teruggestort. Deze creditnota hoort bij factuur ${g.factuur_nummer}.`, L, y, { grootte: 9 });
+    if (f.b2b) { y -= 13; tekst('Btw terug te storten aan de Staat in de mate waarin ze oorspronkelijk in aftrek werd gebracht.', L, y, { grootte: 9 }); }
+  } else tekst(g.test ? 'Niet betaald (testbestelling).' : !f.totaal_cent ? 'Gratis met een kortingscode. Er is niets te betalen.' : `Volledig betaald via de webwinkel op ${datumNl(g.betaald_op)}. Er is niets meer te betalen.`, L, y, { grootte: 9 });
   y -= 13;
-  tekst('Bederfelijke voeding: geen herroepingsrecht (art. VI.53, 4° WER).', L, y, { grootte: 9, kleur: grijs });
+  if (!credit) tekst('Bederfelijke voeding: geen herroepingsrecht (art. VI.53, 4° WER).', L, y, { grootte: 9, kleur: grijs });
 
   tekst(`${g.verkoper.naam} · ${[g.verkoper.adres, g.verkoper.btw && `Btw ${g.verkoper.btw}`].filter(Boolean).join(' · ')}`, L, 40, { grootte: 8, kleur: grijs });
   return pdf.save();
@@ -184,7 +197,10 @@ export async function factuurPdf(f) {
 const csvVeld = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const komma = (cent) => (cent / 100).toFixed(2).replace('.', ',');
 
-/** CSV (puntkomma, decimale komma: opent goed in Excel met Belgische instellingen). */
+/** Een creditnota als rij voor de export: dezelfde vorm als een factuur, maar met negatieve bedragen. */
+export const creditAlsRij = (c) => ({ ...c, maatstaf_cent: -c.maatstaf_cent, btw_cent: -c.btw_cent, totaal_cent: -c.totaal_cent });
+
+/** CSV (puntkomma, decimale komma: opent goed in Excel met Belgische instellingen). Creditnota's hebben negatieve bedragen. */
 export function facturenCsv(facturen) {
   const kop = ['Factuurnummer', 'Datum', 'Bestelling', 'Klant', 'Btw-nummer klant', 'Bedrijf', 'Maatstaf', 'Btw %', 'Btw', 'Totaal incl. btw', 'Peppol verstuurd'];
   const rijen = facturen.map((f) => {

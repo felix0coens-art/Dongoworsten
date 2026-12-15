@@ -17,6 +17,9 @@ import * as beheerInstelling from './routes/api/beheer/instellingen/[sleutel].js
 import * as beheerBestellingen from './routes/api/beheer/bestellingen/index.js';
 import * as beheerBestelling from './routes/api/beheer/bestellingen/[id].js';
 import * as beheerOverzicht from './routes/api/beheer/overzicht.js';
+import * as beheerAanpassing from './routes/api/beheer/bestellingen/[id]/aanpassing.js';
+import * as beheerCreditnota from './routes/api/beheer/creditnotas/[id].js';
+import * as beheerCreditnotaPdf from './routes/api/beheer/creditnotas/[id]/pdf.js';
 import * as beheerKortingscodes from './routes/api/beheer/kortingscodes/index.js';
 import * as beheerKortingscode from './routes/api/beheer/kortingscodes/[id].js';
 import * as mandje from './routes/api/mandje.js';
@@ -48,6 +51,9 @@ const ROUTES = [
   ['/api/beheer/bestellingen', beheerBestellingen],
   ['/api/beheer/bestellingen/:id', beheerBestelling],
   ['/api/beheer/overzicht', beheerOverzicht],
+  ['/api/beheer/bestellingen/:id/aanpassing', beheerAanpassing],
+  ['/api/beheer/creditnotas/:id', beheerCreditnota],
+  ['/api/beheer/creditnotas/:id/pdf', beheerCreditnotaPdf],
   ['/api/beheer/kortingscodes', beheerKortingscodes],
   ['/api/beheer/kortingscodes/:id', beheerKortingscode],
   ['/api/mandje', mandje],
@@ -114,11 +120,12 @@ async function ruimOp(env) {
   const oud = `aangemaakt < datetime('now', '-10 years') OR (status IN ('open', 'mislukt') AND aangemaakt < datetime('now', '-1 year'))`;
   // Eerst de regels, dan de bestellingen zelf.
   const r = await env.DB.batch([
+    env.DB.prepare(`DELETE FROM creditnotas WHERE bestelling_id IN (SELECT id FROM bestellingen WHERE ${oud})`),
     env.DB.prepare(`DELETE FROM facturen WHERE bestelling_id IN (SELECT id FROM bestellingen WHERE ${oud})`),
     env.DB.prepare(`DELETE FROM bestelregels WHERE bestelling_id IN (SELECT id FROM bestellingen WHERE ${oud})`),
     env.DB.prepare(`DELETE FROM bestellingen WHERE ${oud}`),
   ]);
-  console.log('Opruiming: facturen / regels / bestellingen verwijderd:', r.map((x) => x.meta.changes).join(' / '));
+  console.log('Opruiming: creditnota\'s / facturen / regels / bestellingen verwijderd:', r.map((x) => x.meta.changes).join(' / '));
 }
 
 async function mediaStukje(request, env) {

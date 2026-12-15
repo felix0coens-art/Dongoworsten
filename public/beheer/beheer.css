@@ -195,3 +195,14 @@ th.getal { text-align: right; }
 .procent { position: relative; display: block; }
 .procent::after { content: "%"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-weight: 700; }
 .veld[hidden] { display: none; }
+
+/* bestelling aanpassen */
+.terug-rij { display: flex; align-items: center; gap: 12px; margin: 4px 0; font-weight: 600; }
+.terug-rij input { width: 80px; font: inherit; border: 2px solid var(--ink); border-radius: 10px; padding: 6px 10px; }
+.voorbeeld { border: 3px solid var(--ink); border-radius: 14px; padding: 12px 16px; margin: 8px 0 14px; background: var(--paper); }
+.voorbeeld table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.voorbeeld td { padding: 3px 0; }
+.voorbeeld .totaal td { font-weight: 800; font-size: 18px; border-top: 2px solid var(--ink); padding-top: 8px; }
+.terug-te-storten { background: var(--pink-soft, #FBE3E9); border: 2px solid var(--ink); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
+.link-knop { font: inherit; font-size: 13px; background: none; border: 0; padding: 0; text-decoration: underline; color: var(--muted); cursor: pointer; }
+#aanpassen-retour[hidden], #aanpassen-voorraad[hidden] { display: none; }

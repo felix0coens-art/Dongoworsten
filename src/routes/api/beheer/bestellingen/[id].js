@@ -1,5 +1,6 @@
 // Eén bestelling bekijken en de status aanpassen (klaargezet, geleverd, geannuleerd).
 import { json, fout, leesJson, veilig, Ongeldig } from '../../../../lib/http.js';
+import { AANPASBAAR } from '../../../../lib/credit.js';
 
 const MAG_NAAR = {
   betaald: ['klaargezet', 'geleverd', 'geannuleerd'],
@@ -20,10 +21,15 @@ export const onRequestGet = ({ params, env }) =>
   veilig(async () => {
     const b = await haal(env, params);
     if (!b) return fout(404, 'Bestelling niet gevonden.');
-    const { results } = await env.DB.prepare('SELECT naam, eenheid, prijs_cent, aantal FROM bestelregels WHERE bestelling_id = ?').bind(b.id).all();
+    const { results } = await env.DB.prepare('SELECT id, product_id, naam, eenheid, prijs_cent, aantal, terug FROM bestelregels WHERE bestelling_id = ? ORDER BY id').bind(b.id).all();
     const { toegangscode, ...rest } = b;
     const factuur = await env.DB.prepare('SELECT id, nummer, peppol_verstuurd FROM facturen WHERE bestelling_id = ?').bind(b.id).first();
-    return json({ bestelling: { ...rest, regels: results, factuur, mag_naar: MAG_NAAR[b.status] || [] } });
+    const { results: creditnotas } = await env.DB.prepare(
+      'SELECT id, nummer, reeks, soort, datum, b2b, totaal_cent, reden, terugbetaald_op, gemaild, peppol_verstuurd FROM creditnotas WHERE bestelling_id = ? ORDER BY id',
+    ).bind(b.id).all();
+    // Met een factuur gaat annuleren via "Bestelling aanpassen", zodat er een creditnota komt.
+    const mag = (MAG_NAAR[b.status] || []).filter((s) => !(factuur && s === 'geannuleerd'));
+    return json({ bestelling: { ...rest, regels: results, factuur, creditnotas, mag_naar: mag, kan_aanpassen: !!factuur && AANPASBAAR.includes(b.status) } });
   });
 
 export const onRequestPatch = ({ params, request, env }) =>
@@ -33,6 +39,10 @@ export const onRequestPatch = ({ params, request, env }) =>
     const w = await leesJson(request);
     const status = w.status ?? b.status;
     if (status !== b.status && !(MAG_NAAR[b.status] || []).includes(status)) throw new Ongeldig({ status: 'Deze statuswijziging kan niet.' });
+    if (status === 'geannuleerd' && status !== b.status) {
+      const f = await env.DB.prepare('SELECT id FROM facturen WHERE bestelling_id = ?').bind(b.id).first();
+      if (f) throw new Ongeldig({ status: 'Deze bestelling heeft een factuur. Annuleer via "Bestelling aanpassen", dan komt er een creditnota.' });
+    }
     const notitie = w.notitie === undefined ? b.notitie : String(w.notitie).slice(0, 2000);
     await env.DB.prepare('UPDATE bestellingen SET status = ?, notitie = ? WHERE id = ?').bind(status, notitie, b.id).run();
     return json({ ok: true, status, notitie });

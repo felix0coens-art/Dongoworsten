@@ -16,5 +16,11 @@ export const onRequestGet = ({ request, env }) =>
               f.bestelling_id, json_extract(f.gegevens, '$.klant.naam') AS klant, json_extract(f.gegevens, '$.bestelnummer') AS bestelnummer
        FROM facturen f WHERE f.reeks = ? AND substr(f.datum, 1, 7) = ? ORDER BY f.volgnr`,
     ).bind(reeks, maand).all();
-    return json({ facturen: results });
+    const { results: creditnotas } = await env.DB.prepare(
+      `SELECT c.id, c.nummer, c.datum, c.b2b, c.maatstaf_cent, c.btw_cent, c.totaal_cent, c.btw_procent, c.peppol_verstuurd, c.terugbetaald_op,
+              c.bestelling_id, json_extract(c.gegevens, '$.klant.naam') AS klant, json_extract(c.gegevens, '$.bestelnummer') AS bestelnummer,
+              json_extract(c.gegevens, '$.factuur_nummer') AS factuur_nummer
+       FROM creditnotas c WHERE c.reeks = ? AND substr(c.datum, 1, 7) = ? ORDER BY c.volgnr`,
+    ).bind(reeks === 'TEST' ? 'TESTC' : 'C', maand).all();
+    return json({ facturen: results, creditnotas });
   });

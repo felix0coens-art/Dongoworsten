@@ -181,3 +181,42 @@ export async function verstuurBestelmails(env, eigenUrl, b, siteUrl) {
   await env.DB.prepare('UPDATE bestellingen SET mails_verstuurd = 1 WHERE id = ?').bind(b.id).run();
   return true;
 }
+
+// ---------- creditnota ----------
+
+export function mailCreditnota(b, cn, { bedrijf }, siteUrl) {
+  const voornaam = String(b.naam).split(' ')[0];
+  const g = JSON.parse(cn.gegevens);
+  const test = cn.reeks === 'TESTC';
+  const wat = g.aanpassing === 'annuleren' ? 'Je bestelling is geannuleerd.'
+    : g.aanpassing === 'afhalen' ? 'Je bestelling wordt afgehaald in plaats van geleverd, dus de leverkost betalen we terug.'
+    : `We hebben je bestelling aangepast: ${g.regels.map((r) => `${r.aantal} × ${r.naam}`).join(', ')} ${g.regels.reduce((s, r) => s + r.aantal, 0) === 1 ? 'gaat' : 'gaan'} terug.`;
+  const peppol = b.bedrijf_naam ? ' De elektronische creditnota ontvang je ook via Peppol.' : '';
+  const contact = [bedrijf?.email, bedrijf?.telefoon].filter(Boolean).map(esc).join(' · ');
+  const html = omhulsel(`Creditnota voor ${b.nummer}`, `
+    ${test ? TEST_BANNER : ''}
+    <p>Dag ${esc(voornaam)},</p>
+    <p>${esc(wat)}${g.reden ? `<br>Reden: ${esc(g.reden)}` : ''}</p>
+    <p>We storten <strong>${euro(cn.totaal_cent)}</strong> terug op de rekening waarmee je betaald hebt. Dat kan een paar werkdagen duren.</p>
+    <p>De creditnota ${esc(cn.nummer)} zit als PDF in de bijlage.${peppol}</p>
+    <p>Vragen? Antwoord gewoon op deze mail${contact ? ` of contacteer ons via ${contact}` : ''}.</p>`,
+    esc(bedrijf?.handelsnaam || 'Dongo Worsten'));
+  const tekst = [
+    ...(test ? ['TESTBESTELLING: er werd niets betaald en er wordt niets teruggestort.', ''] : []),
+    `Dag ${voornaam},`, '', wat, g.reden ? `Reden: ${g.reden}` : '', '',
+    `We storten ${euro(cn.totaal_cent)} terug op de rekening waarmee je betaald hebt. Dat kan een paar werkdagen duren.`, '',
+    `De creditnota ${cn.nummer} zit als PDF in de bijlage.${peppol}`, '', 'Vragen? Antwoord gewoon op deze mail.', '', 'Dongo Worsten',
+  ].join('\n');
+  return { onderwerp: `${test ? '[TEST] ' : ''}Creditnota ${cn.nummer} voor je bestelling ${b.nummer}`, html, tekst };
+}
+
+/** Mailt de creditnota (PDF in de bijlage) naar de klant. Geeft true als ze verstuurd is. */
+export async function verstuurCreditnota(env, eigenUrl, b, cn, siteUrl) {
+  if (!env.RESEND_API_KEY) { console.log('Geen RESEND_API_KEY: creditnota niet gemaild', cn.nummer); return false; }
+  const inst = await leesInstellingen(env.DB, ['bedrijf']);
+  const mail = mailCreditnota(b, cn, inst, siteUrl);
+  const pdf = [{ filename: `creditnota-${cn.nummer}.pdf`, content: base64(await factuurPdf(cn)) }];
+  await verstuur(env, eigenUrl, { naar: b.email, ...mail, antwoordAan: inst.bedrijf?.email, sleutel: `creditnota-${cn.id}`, bijlagen: pdf });
+  await env.DB.prepare('UPDATE creditnotas SET gemaild = 1 WHERE id = ?').bind(cn.id).run();
+  return true;
+}

@@ -602,13 +602,16 @@ function totalenHtml(lijst) {
   const echt = lijst.filter((b) => b.mollie_status !== 'test');
   const test = lijst.length - echt.length;
   const som = (f) => echt.reduce((t, b) => t + f(b), 0);
-  const omzet = som((b) => b.totaal_cent);
+  // Teruggegeven bedragen (creditnota's) gaan van de omzet af.
+  const leverTerug = (b) => (b.leverkost_terug ? b.leverkost_cent : 0);
+  const omzet = som((b) => b.totaal_cent - (b.worsten_terug_cent || 0) - leverTerug(b));
   const per = new Map();
   for (const b of echt) for (const r of b.regels) {
     const k = r.product_id ?? r.naam;
     const x = per.get(k) || { naam: r.naam, eenheid: r.eenheid, pakken: 0, nog: 0, cent: 0 };
-    x.pakken += r.aantal; x.cent += r.aantal * r.prijs_cent;
-    if (b.status === 'betaald') x.nog += r.aantal;
+    const n = r.aantal - (r.terug || 0);
+    x.pakken += n; x.cent += n * r.prijs_cent;
+    if (b.status === 'betaald') x.nog += n;
     per.set(k, x);
   }
   const rijen = [...per.values()].sort((a, b) => b.pakken - a.pakken);
@@ -617,16 +620,16 @@ function totalenHtml(lijst) {
   const leveren = echt.filter((b) => b.levering === 'leveren').length;
   return `<div class="cijfers">
       <div><span>Bestellingen</span><strong>${echt.length}</strong><small>${leveren} leveren · ${echt.length - leveren} afhalen</small></div>
-      <div><span>Omzet</span><strong>${euro(omzet)}</strong><small>waarvan ${euro(som((b) => b.leverkost_cent))} leverkosten${som((b) => b.korting_cent || 0) ? ` · na ${euro(som((b) => b.korting_cent || 0))} korting` : ''}</small></div>
+      <div><span>Omzet</span><strong>${euro(omzet)}</strong><small>waarvan ${euro(som((b) => b.leverkost_cent - leverTerug(b)))} leverkosten${som((b) => b.korting_cent || 0) ? ` · na ${euro(som((b) => b.korting_cent || 0))} korting` : ''}</small></div>
       <div><span>Pakken</span><strong>${totPakken}</strong><small>${totNog} nog te verwerken</small></div>
       <div><span>Gemiddeld</span><strong>${echt.length ? euro(Math.round(omzet / echt.length)) : '–'}</strong><small>per bestelling</small></div>
     </div>
     ${rijen.length ? `<div class="tabel"><table>
       <thead><tr><th>Worst</th><th class="getal">Pakken</th><th class="getal">Nog te verwerken</th><th class="getal">Omzet</th></tr></thead>
       <tbody>${rijen.map((x) => `<tr><td>${esc(x.naam)}${x.eenheid ? ` <small class="zacht">(${esc(x.eenheid.toLowerCase())})</small>` : ''}</td><td class="getal">${x.pakken}</td><td class="getal">${x.nog}</td><td class="getal">${euro(x.cent)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><th>Totaal</th><th class="getal">${totPakken}</th><th class="getal">${totNog}</th><th class="getal">${euro(som((b) => b.subtotaal_cent))}</th></tr></tfoot>
+      <tfoot><tr><th>Totaal</th><th class="getal">${totPakken}</th><th class="getal">${totNog}</th><th class="getal">${euro(rijen.reduce((t, x) => t + x.cent, 0))}</th></tr></tfoot>
     </table></div>` : ''}
-    <p class="zacht">Telt betaalde, klaargezette en geleverde bestellingen. "Nog te verwerken" = betaald maar nog niet klaargezet. Omzet per worst is zonder leverkosten en vóór korting.${test ? ` ${test} testbestelling${test > 1 ? 'en' : ''} niet meegeteld.` : ''}</p>`;
+    <p class="zacht">Telt betaalde, klaargezette en geleverde bestellingen. "Nog te verwerken" = betaald maar nog niet klaargezet. Omzet per worst is zonder leverkosten en vóór korting. Teruggenomen pakken en terugbetalingen zijn al afgetrokken.${test ? ` ${test} testbestelling${test > 1 ? 'en' : ''} niet meegeteld.` : ''}</p>`;
 }
 let gekozenRonde = null;
 async function totalenBlok(doel) {
@@ -677,13 +680,16 @@ async function toonBestelling(id) {
       </fieldset>
       <fieldset><legend>Bestelling</legend>
         <div class="tabel" style="border:0"><table>
-          <tbody>${b.regels.map((r) => `<tr><td>${esc(r.aantal)} ×</td><td style="white-space:normal">${esc(r.naam)}<br><small>${esc(r.eenheid)}</small></td><td class="getal">${euro(r.prijs_cent * r.aantal)}</td></tr>`).join('')}
+          <tbody>${b.regels.map((r) => `<tr><td>${esc(r.aantal)} ×</td><td style="white-space:normal">${esc(r.naam)}<br><small>${esc(r.eenheid)}</small>${r.terug ? `<br><span class="label uit">${r.terug} terug</span>` : ''}</td><td class="getal">${euro(r.prijs_cent * r.aantal)}</td></tr>`).join('')}
           ${b.korting_cent ? `<tr><td></td><td>Korting (${esc(b.kortingscode)})</td><td class="getal">− ${euro(b.korting_cent)}</td></tr>` : ''}
-          <tr><td></td><td>${b.levering === 'afhalen' ? 'Afhalen' : 'Levering'}${b.kortingscode && !b.korting_cent ? ` <small>(code ${esc(b.kortingscode)})</small>` : ''}</td><td class="getal">${euro(b.leverkost_cent)}</td></tr>
-          <tr><td></td><td><strong>Totaal</strong></td><td class="getal"><strong>${euro(b.totaal_cent)}</strong></td></tr></tbody>
+          <tr><td></td><td>${b.levering === 'afhalen' ? (b.leverkost_cent ? 'Levering <small>(nu afhalen, leverkost terug)</small>' : 'Afhalen') : 'Levering'}${b.kortingscode && !b.korting_cent ? ` <small>(code ${esc(b.kortingscode)})</small>` : ''}</td><td class="getal">${euro(b.leverkost_cent)}</td></tr>
+          <tr><td></td><td><strong>Totaal</strong></td><td class="getal"><strong>${euro(b.totaal_cent)}</strong></td></tr>
+          ${b.creditnotas.length ? `<tr><td></td><td>Teruggegeven (creditnota's)</td><td class="getal">− ${euro(b.creditnotas.reduce((t, c) => t + c.totaal_cent, 0))}</td></tr>` : ''}</tbody>
         </table></div>
       </fieldset>
     </div>
+    ${creditnotasHtml(b)}
+    ${b.kan_aanpassen ? aanpassenHtml(b) : ''}
     <form id="formulier" novalidate style="margin-top:20px">
       <fieldset><legend>Opvolging</legend>
         ${veld('notitie', 'Notitie (alleen voor jou)', tekstVak('notitie', b.notitie, 'maxlength="2000"'))}
@@ -712,25 +718,154 @@ async function toonBestelling(id) {
       vuil = false; melding('Status aangepast'); toonBestelling(id);
     } catch (err) { melding(err.bericht, true); }
   });
+  startCreditnotas(b, id);
+  if (b.kan_aanpassen) startAanpassen(b, id);
+}
+
+// ---------- bestelling aanpassen en creditnota's ----------
+const AANPASSING_NAAM = { retour: 'Pakken terug', afhalen: 'Leveren wordt afhalen', annuleren: 'Geannuleerd' };
+
+function creditnotasHtml(b) {
+  if (!b.creditnotas.length) return '';
+  const open = b.creditnotas.filter((c) => !c.terugbetaald_op);
+  const nogTerug = open.reduce((t, c) => t + c.totaal_cent, 0);
+  return `<fieldset style="margin-top:20px" id="creditnotas"><legend>Creditnota's</legend>
+    ${nogTerug ? `<p class="terug-te-storten"><strong>Nog terug te storten: ${euro(nogTerug)}</strong><br>
+      <span class="hulp">Stort terug via je Mollie-dashboard${b.mollie_id ? ` (betaling <code>${esc(b.mollie_id)}</code>)` : ''} of via je bank. Klik daarna op "Terugbetaald".</span></p>` : ''}
+    <div class="tabel" style="border:0"><table>
+      <thead><tr><th>Nummer</th><th>Datum</th><th>Wat</th><th class="getal">Terug</th><th>Terugbetaald</th><th>Klant</th>${b.bedrijf_naam ? '<th>Peppol</th>' : ''}</tr></thead>
+      <tbody>${b.creditnotas.map((c) => `<tr>
+        <td><a href="/api/beheer/creditnotas/${c.id}/pdf" target="_blank" rel="noopener">${esc(c.nummer)}</a></td>
+        <td>${esc(c.datum)}</td>
+        <td style="white-space:normal">${esc(AANPASSING_NAAM[c.soort] || c.soort)}${c.reden ? `<br><small class="zacht">${esc(c.reden)}</small>` : ''}</td>
+        <td class="getal">${euro(c.totaal_cent)}</td>
+        <td>${c.reeks === 'TESTC' ? '<span class="label uit">test</span>' : c.terugbetaald_op
+          ? `<span class="label aan">${esc(c.terugbetaald_op)}</span> <button type="button" class="link-knop" data-cn-terug="${c.id}" data-waarde="0">ongedaan</button>`
+          : `<button type="button" class="btn klein" data-cn-terug="${c.id}" data-waarde="1">Terugbetaald</button>`}</td>
+        <td>${c.gemaild ? 'gemaild' : `<button type="button" class="btn wit klein" data-cn-mail="${c.id}">Mailen</button>`}</td>
+        ${b.bedrijf_naam ? `<td><label class="schakel"><input type="checkbox" data-cn-peppol="${c.id}" ${c.peppol_verstuurd ? 'checked' : ''}><span>${c.peppol_verstuurd ? 'verstuurd' : 'nog doen'}</span></label></td>` : ''}
+      </tr>`).join('')}</tbody></table></div>
+  </fieldset>`;
+}
+
+function startCreditnotas(b, id) {
+  const blok = document.getElementById('creditnotas');
+  if (!blok) return;
+  const patch = async (cn, body, tekst) => {
+    try { await api(`/api/beheer/creditnotas/${cn}`, { methode: 'PATCH', body }); melding(tekst); toonBestelling(id); }
+    catch (err) { melding(err.bericht, true); toonBestelling(id); }
+  };
+  blok.addEventListener('click', (e) => {
+    const k = e.target.closest('button');
+    if (!k) return;
+    if (k.dataset.cnTerug) patch(k.dataset.cnTerug, { terugbetaald: k.dataset.waarde === '1' }, k.dataset.waarde === '1' ? 'Genoteerd als terugbetaald' : 'Terugbetaling ongedaan gemaakt');
+    if (k.dataset.cnMail) { k.disabled = true; patch(k.dataset.cnMail, { mailen: true }, 'Creditnota gemaild'); }
+  });
+  blok.addEventListener('change', (e) => {
+    const v = e.target.closest('[data-cn-peppol]');
+    if (v) patch(v.dataset.cnPeppol, { peppol_verstuurd: v.checked }, 'Bewaard');
+  });
+}
+
+function aanpassenHtml(b) {
+  const over = b.regels.filter((r) => r.aantal - r.terug > 0);
+  return `<form id="aanpassen" novalidate style="margin-top:20px">
+    <fieldset><legend>Bestelling aanpassen</legend>
+      <p class="hulp">Elke aanpassing waarbij er geld teruggaat, maakt een creditnota. De factuur zelf blijft ongewijzigd. Een creditnota kan je niet ongedaan maken.</p>
+      <div class="veld" data-veld="soort"><span>Wat wil je doen?</span>
+        ${over.length ? '<label class="schakel"><input type="radio" name="soort" value="retour"><span>Pakken terugnemen</span></label>' : ''}
+        ${b.levering === 'leveren' ? `<label class="schakel"><input type="radio" name="soort" value="afhalen"><span>Leveren wordt afhalen${b.leverkost_cent && !b.leverkost_terug ? ` (${euro(b.leverkost_cent)} leverkost terug)` : ' (er was geen leverkost)'}</span></label>` : ''}
+        <label class="schakel"><input type="radio" name="soort" value="annuleren"><span>Hele bestelling annuleren</span></label>
+      </div>
+      <div id="aanpassen-retour" hidden>
+        <div class="veld" data-veld="terug"><span>Hoeveel pakken komen terug?</span>
+          ${over.map((r) => `<label class="terug-rij"><input type="number" min="0" max="${r.aantal - r.terug}" value="0" data-regel="${r.id}"><span>van ${r.aantal - r.terug} × ${esc(r.naam)} <small class="zacht">(${euro(r.prijs_cent)} per pak)</small></span></label>`).join('')}
+        </div>
+      </div>
+      <div id="aanpassen-voorraad" hidden>${schakel('voorraad', false, 'Teruggenomen pakken terug in de voorraad zetten')}
+        <span class="hulp">Alleen als ze nog verkocht kunnen worden, bv. als ze nooit vertrokken zijn.</span></div>
+      ${veld('reden', 'Reden (staat op de creditnota)', tekstInvoer('reden', '', 'maxlength="300" placeholder="bv. Pak beschadigd bij levering"'))}
+      ${schakel('mailen', true, 'Creditnota mailen naar de klant')}
+      <div id="aanpassen-voorbeeld"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" type="submit" id="aanpassen-knop" disabled>Nakijken</button>
+      </div>
+    </fieldset>
+  </form>`;
+}
+
+function startAanpassen(b, id) {
+  const form = document.getElementById('aanpassen');
+  const knop = document.getElementById('aanpassen-knop');
+  const voorbeeld = document.getElementById('aanpassen-voorbeeld');
+  let nagekeken = null; // de berekening die getoond wordt; bevestigen kan alleen daarna
+  const keuze = () => {
+    const soort = form.soort.value;
+    const terug = {};
+    if (soort === 'retour') form.querySelectorAll('[data-regel]').forEach((i) => { const n = parseInt(i.value, 10); if (n > 0) terug[i.dataset.regel] = n; });
+    return { soort, terug };
+  };
+  const reset = () => {
+    nagekeken = null; voorbeeld.innerHTML = '';
+    const soort = form.soort.value;
+    document.getElementById('aanpassen-retour').hidden = soort !== 'retour';
+    document.getElementById('aanpassen-voorraad').hidden = !['retour', 'annuleren'].includes(soort);
+    knop.disabled = !soort; knop.textContent = 'Nakijken'; knop.classList.remove('gevaar');
+  };
+  form.addEventListener('input', reset);
+  form.addEventListener('change', (e) => { if (e.target.name === 'soort') reset(); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    toonFouten(form, {});
+    const k = keuze();
+    const body = k; // terug: { regelId: aantal }
+    knop.disabled = true;
+    try {
+      if (!nagekeken) {
+        const { aanpassing: a } = await api(`/api/beheer/bestellingen/${id}/aanpassing`, { methode: 'POST', body });
+        nagekeken = a;
+        voorbeeld.innerHTML = `<div class="voorbeeld">
+          ${a.terug.length ? `<p>${a.terug.map((r) => `${r.aantal} × ${esc(r.naam)}`).join('<br>')}</p>` : ''}
+          <table>
+            ${a.waarde_cent ? `<tr><td>Pakken</td><td class="getal">${euro(a.waarde_cent)}</td></tr>` : ''}
+            ${a.korting_cent ? `<tr><td>Korting die bij deze pakken hoorde</td><td class="getal">− ${euro(a.korting_cent)}</td></tr>` : ''}
+            ${a.leverkost_cent ? `<tr><td>Leverkost</td><td class="getal">${euro(a.leverkost_cent)}</td></tr>` : ''}
+            <tr class="totaal"><td>Terug naar de klant</td><td class="getal">${euro(a.totaal_cent)}</td></tr>
+          </table>
+          <p class="hulp">${a.totaal_cent ? 'Na bevestigen wordt de creditnota gemaakt. Het geld stort je zelf terug.' : 'Er gaat geen geld terug, dus er komt geen creditnota. De bestelling wordt wel aangepast.'}</p></div>`;
+        knop.textContent = a.soort === 'annuleren' ? 'Bevestigen: bestelling annuleren' : 'Bevestigen';
+        knop.classList.toggle('gevaar', a.soort === 'annuleren');
+      } else {
+        const r = await api(`/api/beheer/bestellingen/${id}/aanpassing`, { methode: 'POST', body: {
+          ...body, bevestig: true, versie: b.versie, reden: form.reden.value, voorraad: !!form.voorraad?.checked, mailen: form.mailen.checked } });
+        melding(r.creditnota ? `Creditnota ${r.creditnota.nummer} gemaakt${r.gemaild ? ' en gemaild' : ''}` : 'Bestelling aangepast');
+        vuil = false;
+        return toonBestelling(id);
+      }
+    } catch (err) {
+      toonFouten(form, err.velden); melding(err.bericht, true);
+    }
+    knop.disabled = false;
+  });
 }
 
 // =========================== FACTUREN ===========================
 async function toonFacturen(maand = new Date().toISOString().slice(0, 7), test = false) {
-  const { facturen } = await api(`/api/beheer/facturen?maand=${maand}${test ? '&test=1' : ''}`);
-  const som = (k) => facturen.reduce((s, f) => s + f[k], 0);
+  const { facturen, creditnotas = [] } = await api(`/api/beheer/facturen?maand=${maand}${test ? '&test=1' : ''}`);
+  const som = (k) => facturen.reduce((s, f) => s + f[k], 0) - creditnotas.reduce((s, c) => s + c[k], 0);
   const openPeppol = facturen.filter((f) => f.b2b && !f.peppol_verstuurd).length;
   app.innerHTML = `
     <div class="kop"><h1>Facturen</h1>
-      <p>Elke betaalde bestelling krijgt automatisch een factuur (reeks W). Download per maand de export en laad die op in Accountable.
+      <p>Elke betaalde bestelling krijgt automatisch een factuur (reeks W); een aanpassing waarbij geld teruggaat een creditnota (reeks C). Download per maand de export (facturen én creditnota's) en laad die op in Accountable.
       Facturen aan bedrijven importeer je in Accountable en verstuur je daar via Peppol.</p></div>
     <div class="filters" style="align-items:center">
       <input type="month" id="v-maand" value="${esc(maand)}" style="font:inherit;border:2px solid var(--ink);border-radius:999px;padding:4px 12px">
       <button type="button" data-test="0" aria-pressed="${!test}">Echte facturen</button>
       <button type="button" data-test="1" aria-pressed="${test}">Testfacturen</button>
-      ${!test && facturen.length ? `<button type="button" class="btn klein" id="export" style="margin-left:auto">Export ${esc(maand)} (ZIP)</button>` : ''}
+      ${!test && (facturen.length || creditnotas.length) ? `<button type="button" class="btn klein" id="export" style="margin-left:auto">Export ${esc(maand)} (ZIP)</button>` : ''}
     </div>
     ${openPeppol ? `<p class="hulp" style="margin-bottom:12px"><strong>${openPeppol}</strong> factuur/facturen aan bedrijven nog via Peppol te versturen.</p>` : ''}
-    ${facturen.length ? `<div class="tabel"><table>
+    ${facturen.length || creditnotas.length ? `<div class="tabel"><table>
       <thead><tr><th>Nummer</th><th>Datum</th><th>Klant</th><th>Bestelling</th><th class="getal">Zonder btw</th><th class="getal">Btw</th><th class="getal">Totaal</th><th>Peppol</th></tr></thead>
       <tbody>${facturen.map((f) => `<tr>
         <td><a href="/api/beheer/facturen/${f.id}/pdf" target="_blank" rel="noopener">${esc(f.nummer)}</a></td>
@@ -738,6 +873,12 @@ async function toonFacturen(maand = new Date().toISOString().slice(0, 7), test =
         <td><a href="#bestelling/${f.bestelling_id}">${esc(f.bestelnummer)}</a></td>
         <td class="getal">${euro(f.maatstaf_cent)}</td><td class="getal">${euro(f.btw_cent)}</td><td class="getal">${euro(f.totaal_cent)}</td>
         <td>${f.b2b ? `<label class="schakel"><input type="checkbox" data-peppol="${f.id}" ${f.peppol_verstuurd ? 'checked' : ''}><span>${f.peppol_verstuurd ? 'verstuurd' : 'nog doen'}</span></label>` : '–'}</td></tr>`).join('')}
+      ${creditnotas.map((c) => `<tr>
+        <td><a href="/api/beheer/creditnotas/${c.id}/pdf" target="_blank" rel="noopener">${esc(c.nummer)}</a> <span class="label uit">creditnota</span></td>
+        <td>${esc(c.datum)}</td><td>${esc(c.klant)}${c.b2b ? ' <span class="label aan">bedrijf</span>' : ''}</td>
+        <td><a href="#bestelling/${c.bestelling_id}">${esc(c.bestelnummer)}</a><br><small class="zacht">op ${esc(c.factuur_nummer)}${c.terugbetaald_op ? '' : ' · nog terug te storten'}</small></td>
+        <td class="getal">− ${euro(c.maatstaf_cent)}</td><td class="getal">− ${euro(c.btw_cent)}</td><td class="getal">− ${euro(c.totaal_cent)}</td>
+        <td>${c.b2b ? `<a href="#bestelling/${c.bestelling_id}">${c.peppol_verstuurd ? 'verstuurd' : 'nog doen'}</a>` : '–'}</td></tr>`).join('')}
       <tr><td colspan="4"><strong>Totaal ${esc(maand)}</strong></td><td class="getal"><strong>${euro(som('maatstaf_cent'))}</strong></td><td class="getal"><strong>${euro(som('btw_cent'))}</strong></td><td class="getal"><strong>${euro(som('totaal_cent'))}</strong></td><td></td></tr>
       </tbody></table></div>`
     : `<div class="leeg"><strong>Geen ${test ? 'testfacturen' : 'facturen'} in ${esc(maand)}.</strong></div>`}`;
