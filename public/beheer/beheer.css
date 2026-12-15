@@ -206,3 +206,9 @@ th.getal { text-align: right; }
 .terug-te-storten { background: var(--pink-soft, #FBE3E9); border: 2px solid var(--ink); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
 .link-knop { font: inherit; font-size: 13px; background: none; border: 0; padding: 0; text-decoration: underline; color: var(--muted); cursor: pointer; }
 #aanpassen-retour[hidden], #aanpassen-voorraad[hidden] { display: none; }
+
+/* klanten mailen */
+.ontvangers { border-top: 2px dashed var(--mist); padding-top: 10px; }
+.ontvangers details ul { margin: 8px 0 0 18px; columns: 2; column-gap: 24px; }
+.ontvangers details li { break-inside: avoid; margin-bottom: 2px; }
+@media (max-width: 640px) { .ontvangers details ul { columns: 1; } }

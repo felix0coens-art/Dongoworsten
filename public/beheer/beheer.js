@@ -1018,6 +1018,107 @@ async function toonKortingscodes(lijst = null, bewerk = null) {
   });
 }
 
+// =========================== KLANTEN MAILEN ===========================
+const WIE_NAAM = { allebei: 'Leveren en afhalen', leveren: 'Leverklanten', afhalen: 'Afhaalklanten' };
+let mailConcept = null; // blijft bewaard als je van tabblad wisselt
+
+async function toonMailen() {
+  const { rondes, logboek, afgemeld, per_pakket } = await api('/api/beheer/mailen');
+  const vandaag = dagBelgie();
+  const standaard = rondes.length ? Math.max(0, rondes.findIndex((r) => !r.tot || r.tot >= vandaag)) : -1;
+  const c = mailConcept || { ronde: standaard, wie: 'allebei', soort: 'praktisch', onderwerp: '', tekst: '' };
+  app.innerHTML = `
+    <div class="kop"><h1>Klanten mailen</h1>
+      <p>Mail alle klanten van een leverronde die hun bestelling nog niet kregen (betaald of klaargezet). Iedereen krijgt een eigen mail; niemand ziet de andere adressen.
+      Antwoorden komen toe op het mailadres van de winkel.</p></div>
+    <form id="mailform" novalidate>
+      <fieldset><legend>Aan wie?</legend>
+        ${rondes.length ? `<div class="veld" data-veld="ronde"><span>Leverronde</span><div class="filters">${rondes.map((r) => `<button type="button" data-ronde="${r.index}" aria-pressed="${r.index === c.ronde}">${esc(r.naam)}</button>`).join('')}</div></div>`
+          : '<p class="hulp">Er zijn geen leverrondes ingesteld, dus de mail gaat naar alle klanten met een bestelling die nog niet geleverd is.</p>'}
+        <div class="veld" data-veld="wie"><span>Welke klanten?</span><div class="filters">${Object.entries(WIE_NAAM).map(([k, n]) => `<button type="button" data-wie="${k}" aria-pressed="${k === c.wie}">${n}</button>`).join('')}</div></div>
+        <div class="veld" data-veld="soort"><span>Soort mail</span>
+          <label class="schakel"><input type="radio" name="soort" value="praktisch" ${c.soort === 'praktisch' ? 'checked' : ''}><span>Praktisch, over hun bestelling <small class="zacht">(bv. levermoment, afhaaluur)</small></span></label>
+          <label class="schakel"><input type="radio" name="soort" value="nieuws" ${c.soort === 'nieuws' ? 'checked' : ''}><span>Nieuws <small class="zacht">(bv. nieuwe smaak, nieuwe ronde; met afmeldlink)</small></span></label>
+        </div>
+        <div id="ontvangers" class="ontvangers"><p class="laden">Klanten zoeken…</p></div>
+      </fieldset>
+      <fieldset><legend>Bericht</legend>
+        ${veld('onderwerp', 'Onderwerp', tekstInvoer('onderwerp', c.onderwerp, 'maxlength="150" placeholder="bv. Je worsten komen donderdag"'))}
+        ${veld('tekst', 'Je bericht', tekstVak('tekst', c.tekst, 'rows="9" maxlength="10000" placeholder="We leveren donderdag 18 december tussen 18 en 20 uur. Ben je dan niet thuis? Laat het ons weten."'), 'Bovenaan komt automatisch "Dag An," met de voornaam van de klant. Laat een lege regel tussen alinea\'s. Links (https://…) worden klikbaar.')}
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn wit" id="testmail">Testmail naar mezelf</button>
+          <button type="submit" class="btn" id="verstuur" disabled>Versturen</button>
+        </div>
+        <p class="hulp" id="limiet">De maildienst (Resend) verstuurt met het gratis plan maximaal 100 mails per dag, bevestigingsmails inbegrepen.</p>
+      </fieldset>
+    </form>
+    <h2 style="margin-top:28px">Verstuurd</h2>
+    <p class="zacht">${afgemeld} ${afgemeld === 1 ? 'klant heeft' : 'klanten hebben'} zich afgemeld voor nieuws.</p>
+    ${logboek.length ? `<div class="tabel"><table>
+      <thead><tr><th>Datum</th><th>Onderwerp</th><th>Soort</th><th>Ronde</th><th>Aan</th><th class="getal">Klanten</th><th>Status</th></tr></thead>
+      <tbody>${logboek.map((l) => `<tr><td>${esc(l.aangemaakt.slice(0, 16))}</td><td style="white-space:normal">${esc(l.onderwerp)}</td><td>${l.soort === 'nieuws' ? 'Nieuws' : 'Praktisch'}</td>
+        <td>${esc(l.ronde)}</td><td>${esc(WIE_NAAM[l.wie] || l.wie)}</td><td class="getal">${l.ontvangers}</td>
+        <td>${l.status === 'verstuurd' ? '<span class="label aan">verstuurd</span>' : l.status === 'mislukt' ? `<span class="label uit" title="${esc(l.fout)}">mislukt</span>` : '<span class="label">bezig</span>'}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="leeg"><strong>Nog niets verstuurd.</strong></div>'}`;
+
+  const form = document.getElementById('mailform');
+  const knop = document.getElementById('verstuur');
+  let aantal = 0;
+  let zeker = false;
+  const bewaarConcept = () => { mailConcept = { ...c, soort: form.soort.value, onderwerp: form.onderwerp.value, tekst: form.tekst.value }; };
+  const body = (actie) => ({ actie, ronde: c.ronde, wie: c.wie, soort: form.soort.value, onderwerp: form.onderwerp.value, tekst: form.tekst.value });
+  const knopTekst = () => { knop.textContent = zeker ? `Zeker? Verstuur naar ${aantal} klant${aantal === 1 ? '' : 'en'}` : `Versturen naar ${aantal} klant${aantal === 1 ? '' : 'en'}`; knop.classList.toggle('gevaar', zeker); };
+
+  async function zoekOntvangers() {
+    zeker = false;
+    const doel = document.getElementById('ontvangers');
+    try {
+      const r = await api('/api/beheer/mailen', { methode: 'POST', body: body('ontvangers') });
+      aantal = r.ontvangers.length;
+      doel.innerHTML = `<p><strong>${aantal} klant${aantal === 1 ? '' : 'en'}</strong> krijg${aantal === 1 ? 't' : 'en'} deze mail.
+        ${form.soort.value === 'nieuws' && r.zonder_nieuws ? `<br><span class="hulp">${r.zonder_nieuws} klant${r.zonder_nieuws === 1 ? '' : 'en'} krijg${r.zonder_nieuws === 1 ? 't' : 'en'} geen nieuws: afgemeld, nieuws geweigerd bij het bestellen, of besteld voor het afmeldvinkje bestond.</span>` : ''}
+        ${aantal > per_pakket ? `<br><span class="hulp"><strong>Let op:</strong> meer dan ${per_pakket} mails. Met het gratis plan van de maildienst kan de daglimiet bereikt worden.</span>` : ''}</p>
+        ${aantal ? `<details><summary>Toon de klanten</summary><ul>${r.ontvangers.map((o) => `<li>${esc(o.naam)} <small class="zacht">${esc(o.email)}</small></li>`).join('')}</ul></details>` : ''}`;
+      knop.disabled = !aantal; knopTekst();
+    } catch (err) { doel.innerHTML = `<p class="foutblok">${esc(err.bericht)}</p>`; knop.disabled = true; }
+  }
+  zoekOntvangers();
+
+  form.addEventListener('click', (e) => {
+    const k = e.target.closest('button[data-ronde], button[data-wie]');
+    if (!k) return;
+    if (k.dataset.ronde !== undefined) c.ronde = Number(k.dataset.ronde);
+    if (k.dataset.wie) c.wie = k.dataset.wie;
+    form.querySelectorAll(k.dataset.wie ? '[data-wie]' : '[data-ronde]').forEach((b) => b.setAttribute('aria-pressed', String(b === k)));
+    bewaarConcept(); zoekOntvangers();
+  });
+  form.addEventListener('change', (e) => { if (e.target.name === 'soort') { bewaarConcept(); zoekOntvangers(); } });
+  form.addEventListener('input', () => { bewaarConcept(); if (zeker) { zeker = false; knopTekst(); } });
+
+  document.getElementById('testmail').addEventListener('click', async (e) => {
+    const t = e.currentTarget; t.disabled = true; toonFouten(form, {});
+    try { const r = await api('/api/beheer/mailen', { methode: 'POST', body: body('test') }); melding(`Testmail verstuurd naar ${r.naar}`); }
+    catch (err) { toonFouten(form, err.velden); melding(err.bericht, true); }
+    t.disabled = false;
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    toonFouten(form, {});
+    if (!form.onderwerp.value.trim() || !form.tekst.value.trim()) { toonFouten(form, { ...(form.onderwerp.value.trim() ? {} : { onderwerp: 'Vul een onderwerp in.' }), ...(form.tekst.value.trim() ? {} : { tekst: 'Vul je bericht in.' }) }); return; }
+    if (!zeker) { zeker = true; knopTekst(); return; }
+    knop.disabled = true; knop.textContent = 'Bezig met versturen…';
+    try {
+      const r = await api('/api/beheer/mailen', { methode: 'POST', body: { ...body('versturen'), aantal } });
+      melding(`Verstuurd naar ${r.verstuurd} klant${r.verstuurd === 1 ? '' : 'en'}`);
+      mailConcept = null;
+      toonMailen();
+    } catch (err) {
+      toonFouten(form, err.velden); melding(err.bericht, true);
+      zeker = false; knop.disabled = false; zoekOntvangers();
+    }
+  });
+}
+
 // =========================== NAVIGATIE ===========================
 let vorigeHash = location.hash;
 async function route() {
@@ -1039,6 +1140,7 @@ async function route() {
     else if (tab === 'bestelling' && id) await toonBestelling(id);
     else if (tab === 'facturen') await toonFacturen();
     else if (tab === 'korting') await toonKortingscodes();
+    else if (tab === 'mailen') await toonMailen();
     else if (tab === 'levering') await toonInstelling('levering');
     else if (tab === 'teksten') await toonInstelling('teksten');
     else if (tab === 'onderneming') await toonInstelling('bedrijf');

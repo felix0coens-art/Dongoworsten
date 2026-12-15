@@ -220,3 +220,28 @@ export async function verstuurCreditnota(env, eigenUrl, b, cn, siteUrl) {
   await env.DB.prepare('UPDATE creditnotas SET gemaild = 1 WHERE id = ?').bind(cn.id).run();
   return true;
 }
+
+// ---------- klanten mailen (pakketten) ----------
+
+/**
+ * Verstuurt tot 100 mails in één keer via Resend (batch). Elke mail heeft één ontvanger.
+ * @param mails [{ naar, onderwerp, html, tekst, antwoordAan, headers }]
+ * @param sleutel idempotentiesleutel: hetzelfde pakket wordt bij een tweede poging niet opnieuw verstuurd
+ */
+export async function verstuurPakket(env, eigenUrl, mails, sleutel) {
+  if (!env.RESEND_API_KEY) throw new Error('Mailen is nog niet ingesteld (RESEND_API_KEY ontbreekt).');
+  const res = await fetch(`${basis(env, eigenUrl)}/emails/batch`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json', 'idempotency-key': sleutel },
+    body: JSON.stringify(mails.map((m) => ({
+      from: env.MAIL_VAN || 'Dongo Worsten <bestellingen@dongoworsten.be>',
+      to: [m.naar], subject: m.onderwerp, html: m.html, text: m.tekst,
+      ...(m.antwoordAan ? { reply_to: m.antwoordAan } : {}),
+      ...(m.headers ? { headers: m.headers } : {}),
+    }))),
+  });
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}));
+    throw new Error(`Resend ${res.status}: ${d.message || d.name || 'onbekende fout'}`);
+  }
+}

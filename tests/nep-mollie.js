@@ -16,6 +16,20 @@ const lees = (req) => new Promise((ok) => { let d = ''; req.on('data', (c) => (d
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${POORT}`);
   // Nagebootste Resend: mails worden niet verstuurd maar gelogd en bewaard in /tmp of de map van POST_MAP.
+  if (req.method === 'POST' && url.pathname === '/emails/batch') {
+    if (req.headers.authorization !== 'Bearer re_lokaal') return stuur(res, 401, { name: 'validation_error', message: 'API key is invalid' });
+    const lijst = JSON.parse(await lees(req));
+    if (!Array.isArray(lijst) || lijst.length > 100) return stuur(res, 422, { name: 'validation_error', message: 'Maximaal 100 mails per pakket.' });
+    const sleutel = req.headers['idempotency-key'];
+    if (sleutel && verstuurd.has(sleutel)) return stuur(res, 200, { data: verstuurd.get(sleutel) });
+    const data = lijst.map(() => ({ id: 'mail_' + Math.random().toString(36).slice(2, 10) }));
+    if (sleutel) verstuurd.set(sleutel, data);
+    lijst.forEach((m, i) => {
+      console.log('MAIL', JSON.stringify({ van: m.from, naar: m.to, onderwerp: m.subject, antwoordAan: m.reply_to, headers: m.headers }));
+      if (process.env.POST_MAP) import('node:fs').then((fs) => fs.writeFileSync(`${process.env.POST_MAP}/${data[i].id}.html`, m.html));
+    });
+    return stuur(res, 200, { data });
+  }
   if (req.method === 'POST' && url.pathname === '/emails') {
     if (req.headers.authorization !== 'Bearer re_lokaal') return stuur(res, 401, { name: 'validation_error', message: 'API key is invalid' });
     const m = JSON.parse(await lees(req));

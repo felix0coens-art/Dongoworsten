@@ -149,6 +149,7 @@ export function controleerKlant(k, levering) {
     if (!/^[1-9]\d{3}$/.test(uit.bedrijf_postcode)) f.bedrijf_postcode = 'Vul een Belgische postcode in (4 cijfers).';
     if (uit.bedrijf_gemeente.length < 2 || uit.bedrijf_gemeente.length > 80) f.bedrijf_gemeente = 'Vul de gemeente in.';
   }
+  uit.geen_nieuws = k?.geen_nieuws === true;
   if (k?.akkoord !== true) f.akkoord = 'Ga akkoord met de algemene voorwaarden om te bestellen.';
   if (Object.keys(f).length) throw new Ongeldig(f);
   return uit;

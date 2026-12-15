@@ -152,6 +152,8 @@ function render() {
         ${berekening.problemen.minimum ? `<p class="foutblok">${esc(berekening.problemen.minimum)}</p>` : ''}
         <label class="vink" data-veld="akkoord"><input type="checkbox" name="akkoord" id="v-akkoord" ${c.akkoord ? 'checked' : ''}>
           <span>Ik ga akkoord met de <a href="/voorwaarden" target="_blank" rel="noopener">algemene voorwaarden</a> en de <a href="/privacy" target="_blank" rel="noopener">privacyverklaring</a>.</span></label>
+        <label class="vink"><input type="checkbox" name="geen_nieuws" id="v-geen-nieuws" ${c.geen_nieuws ? 'checked' : ''}>
+          <span>Ik wil <strong>geen</strong> nieuws van Dongo Worsten per mail (bv. een nieuwe smaak of een nieuwe leverronde). Je kunt je ook later nog afmelden.</span></label>
         <p class="let-op">Omdat het om bederfelijke voeding gaat, heb je geen herroepingsrecht.</p>
         ${winkel.testmodus ? '<p class="foutblok">Testmodus: je bestelling wordt geregistreerd, maar je betaalt niets en er wordt niets geleverd.</p>' : ''}
         ${winkel.bestellen_open ? '' : `<p class="foutblok">Bestellen kan vanaf ${esc(wanneer(winkel.levering.bestellen_vanaf))}. Je mandje blijft bewaard.</p>`}
@@ -168,6 +170,7 @@ function leesFormulier(form) {
   const d = Object.fromEntries(['naam', 'email', 'telefoon', 'straat', 'postcode', 'gemeente', 'opmerking', 'bedrijf_naam', 'bedrijf_btw', 'bedrijf_straat', 'bedrijf_postcode', 'bedrijf_gemeente']
     .map((k) => [k, form[k]?.value ?? vorig[k] ?? '']));
   d.akkoord = !!form.akkoord?.checked;
+  d.geen_nieuws = !!form.geen_nieuws?.checked;
   d.bedrijf = !!form.bedrijf?.checked;
   d.zelfde_adres = form.zelfde_adres ? form.zelfde_adres.checked : (vorig.zelfde_adres ?? true);
   d.kortingscode = vorig.kortingscode || '';

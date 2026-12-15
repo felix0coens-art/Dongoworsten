@@ -17,6 +17,8 @@ import * as beheerInstelling from './routes/api/beheer/instellingen/[sleutel].js
 import * as beheerBestellingen from './routes/api/beheer/bestellingen/index.js';
 import * as beheerBestelling from './routes/api/beheer/bestellingen/[id].js';
 import * as beheerOverzicht from './routes/api/beheer/overzicht.js';
+import * as beheerMailen from './routes/api/beheer/mailen.js';
+import * as afmelden from './routes/api/afmelden.js';
 import * as beheerAanpassing from './routes/api/beheer/bestellingen/[id]/aanpassing.js';
 import * as beheerCreditnota from './routes/api/beheer/creditnotas/[id].js';
 import * as beheerCreditnotaPdf from './routes/api/beheer/creditnotas/[id]/pdf.js';
@@ -51,6 +53,8 @@ const ROUTES = [
   ['/api/beheer/bestellingen', beheerBestellingen],
   ['/api/beheer/bestellingen/:id', beheerBestelling],
   ['/api/beheer/overzicht', beheerOverzicht],
+  ['/api/beheer/mailen', beheerMailen],
+  ['/api/afmelden', afmelden],
   ['/api/beheer/bestellingen/:id/aanpassing', beheerAanpassing],
   ['/api/beheer/creditnotas/:id', beheerCreditnota],
   ['/api/beheer/creditnotas/:id/pdf', beheerCreditnotaPdf],

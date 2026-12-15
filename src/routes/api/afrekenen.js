@@ -39,13 +39,13 @@ export const onRequestPost = ({ request, env }) =>
     const nieuw = await env.DB.prepare(
       `INSERT INTO bestellingen (nummer, status, levering, naam, email, telefoon, adres_straat, adres_postcode, adres_gemeente,
          opmerking, subtotaal_cent, leverkost_cent, totaal_cent, toegangscode,
-         bedrijf_naam, bedrijf_btw, bedrijf_straat, bedrijf_postcode, bedrijf_gemeente, kortingscode, korting_cent)
-       VALUES (?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+         bedrijf_naam, bedrijf_btw, bedrijf_straat, bedrijf_postcode, bedrijf_gemeente, kortingscode, korting_cent, nieuws)
+       VALUES (?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     ).bind(`tijdelijk-${toegangscode}`, r.levering, klant.naam, klant.email, klant.telefoon,
       klant.straat || null, klant.postcode || null, klant.gemeente || null, klant.opmerking,
       r.subtotaal_cent, r.leverkost_cent, r.totaal_cent, toegangscode,
       klant.bedrijf_naam, klant.bedrijf_btw, klant.bedrijf_straat, klant.bedrijf_postcode, klant.bedrijf_gemeente,
-      r.kortingscode?.code ?? null, r.korting_cent).first();
+      r.kortingscode?.code ?? null, r.korting_cent, klant.geen_nieuws ? 0 : 1).first();
 
     // Beperkte code? Tel opnieuw, nu met deze bestelling erbij. Wie het eerst was, krijgt de laatste plaats.
     if (r.kortingscode && (korting.k.max_keer !== null || korting.k.per_klant)) {
