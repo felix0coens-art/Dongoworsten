@@ -4,6 +4,7 @@ import { leesMandje, rekenMandje, controleerKlant, bestelnummer, handmatigeInste
 import { productenVoorMandje, leveringInstelling } from '../../../../lib/winkeldata.js';
 import { verlaagVoorraad } from '../../../../lib/betaling.js';
 import { verstuurBestelmails } from '../../../../lib/mail.js';
+import { dagVoorRonde } from '../../../../../public/js/rondes.js';
 
 const STATUSSEN = ['open', 'betaald', 'klaargezet', 'geleverd', 'geannuleerd', 'mislukt'];
 
@@ -13,7 +14,7 @@ export const onRequestGet = ({ request, env }) =>
     const filter = STATUSSEN.includes(status) ? status : null;
     const { results } = await env.DB.prepare(
       `SELECT id, nummer, status, mollie_status, levering, naam, email, telefoon, adres_postcode, adres_gemeente,
-              totaal_cent, aangemaakt, betaald_op
+              totaal_cent, aangemaakt, betaald_op, ronde_dag
        FROM bestellingen ${filter ? 'WHERE status = ?' : ''} ORDER BY aangemaakt DESC LIMIT 200`,
     ).bind(...(filter ? [filter] : [])).all();
     return json({ bestellingen: results });
@@ -34,7 +35,14 @@ export const onRequestPost = ({ request, env }) =>
     const body = await leesJson(request, 20_000);
     const regels = leesMandje(body.regels);
     if (!['leveren', 'afhalen'].includes(body.levering)) throw new Ongeldig({ levering: 'Kies leveren of afhalen.' });
-    const instelling = handmatigeInstelling(await leveringInstelling(env.DB));
+    const levering = await leveringInstelling(env.DB);
+    const instelling = handmatigeInstelling(levering);
+    // Leverronde: index uit de lijst in Beheer -> Levering. Niets gekozen = de ronde van vandaag.
+    let rondeDag = null;
+    if (body.ronde !== undefined && body.ronde !== null && body.ronde !== -1) {
+      rondeDag = Number.isInteger(body.ronde) ? dagVoorRonde(levering.rondes, body.ronde) : null;
+      if (!rondeDag) throw new Ongeldig({ ronde: 'Kies een leverronde.' });
+    }
     const producten = await productenVoorMandje(env.DB, regels.map((r) => r.id));
     const r = rekenMandje({ regels, producten, levering: body.levering, postcode: null, instelling });
     if (body.nakijken === true) return json({ mandje: r });
@@ -44,11 +52,11 @@ export const onRequestPost = ({ request, env }) =>
     const toegangscode = code();
     const nieuw = await env.DB.prepare(
       `INSERT INTO bestellingen (nummer, status, mollie_status, levering, naam, email, telefoon, adres_straat, adres_postcode, adres_gemeente,
-         opmerking, subtotaal_cent, leverkost_cent, totaal_cent, toegangscode, nieuws)
-       VALUES (?, 'betaald', 'handmatig', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0) RETURNING id`,
+         opmerking, subtotaal_cent, leverkost_cent, totaal_cent, toegangscode, nieuws, ronde_dag)
+       VALUES (?, 'betaald', 'handmatig', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?) RETURNING id`,
     ).bind(`tijdelijk-${toegangscode}`, r.levering, klant.naam, klant.email, klant.telefoon,
       klant.straat || null, klant.postcode || null, klant.gemeente || null, klant.opmerking,
-      r.subtotaal_cent, r.leverkost_cent, r.totaal_cent, toegangscode).first();
+      r.subtotaal_cent, r.leverkost_cent, r.totaal_cent, toegangscode, rondeDag).first();
     const nummer = bestelnummer(nieuw.id);
     await env.DB.batch([
       env.DB.prepare('UPDATE bestellingen SET nummer = ? WHERE id = ?').bind(nummer, nieuw.id),

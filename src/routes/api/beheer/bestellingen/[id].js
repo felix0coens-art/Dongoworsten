@@ -1,6 +1,12 @@
 // Eén bestelling bekijken en de status aanpassen (klaargezet, geleverd, geannuleerd).
 import { json, fout, leesJson, veilig, Ongeldig } from '../../../../lib/http.js';
 import { AANPASBAAR } from '../../../../lib/credit.js';
+import { leesInstellingen } from '../../../../lib/db.js';
+import { verstuurVerschoven } from '../../../../lib/mail.js';
+import { dagVoorRonde } from '../../../../../public/js/rondes.js';
+
+// Verschuiven naar een andere leverronde kan zolang de bestelling nog niet geleverd is.
+const VERSCHUIFBAAR = ['betaald', 'klaargezet'];
 
 const MAG_NAAR = {
   betaald: ['klaargezet', 'geleverd', 'geannuleerd'],
@@ -37,6 +43,22 @@ export const onRequestPatch = ({ params, request, env }) =>
     const b = await haal(env, params);
     if (!b) return fout(404, 'Bestelling niet gevonden.');
     const w = await leesJson(request);
+
+    // Naar een andere leverronde: { ronde: index, mailen: true/false }
+    if (w.ronde !== undefined) {
+      if (!VERSCHUIFBAAR.includes(b.status)) throw new Ongeldig({ ronde: 'Alleen een bestelling die nog niet geleverd is, kan naar een andere ronde.' });
+      const { levering } = await leesInstellingen(env.DB, ['levering']);
+      const dag = Number.isInteger(w.ronde) ? dagVoorRonde(levering?.rondes, w.ronde) : null;
+      if (!dag) throw new Ongeldig({ ronde: 'Kies een leverronde.' });
+      await env.DB.prepare('UPDATE bestellingen SET ronde_dag = ? WHERE id = ?').bind(dag, b.id).run();
+      let gemaild = false;
+      if (w.mailen === true) {
+        try { gemaild = await verstuurVerschoven(env, request.url, { ...b, ronde_dag: dag }); }
+        catch (e) { console.error('Mail nieuwe ronde niet verstuurd:', e.message); return json({ ok: true, ronde_dag: dag, gemaild: false, fout_mail: 'De ronde is aangepast, maar de mail kon niet verstuurd worden.' }); }
+      }
+      return json({ ok: true, ronde_dag: dag, gemaild });
+    }
+
     const status = w.status ?? b.status;
     if (status !== b.status && !(MAG_NAAR[b.status] || []).includes(status)) throw new Ongeldig({ status: 'Deze statuswijziging kan niet.' });
     if (status === 'geannuleerd' && status !== b.status) {

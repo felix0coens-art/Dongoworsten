@@ -3,12 +3,13 @@
 // RESEND_API_BASE is alleen voor lokaal testen met de nagebootste dienst en werkt niet buiten localhost.
 import { leesInstellingen } from './db.js';
 import { factuurPdf } from './factuur.js';
-import { huidigeRonde, wanneerVoorWijze } from '../../public/js/rondes.js';
+import { wanneerVoorWijze, besteldag, rondeVoorDag } from '../../public/js/rondes.js';
 
 /** Wanneer deze bestelling geleverd/afgehaald wordt, volgens de leverronde op het moment van bestellen. */
-function momentVan(b, levering) {
-  const gemaakt = b.aangemaakt ? new Date(`${String(b.aangemaakt).replace(' ', 'T')}Z`) : new Date();
-  return wanneerVoorWijze(huidigeRonde(levering?.rondes, Number.isNaN(gemaakt.getTime()) ? new Date() : gemaakt), b.levering);
+/** Lever- of afhaalmoment van de ronde waarin de bestelling valt (gekozen ronde, anders de besteldag). */
+export function momentVan(b, levering) {
+  const rondes = Array.isArray(levering?.rondes) ? levering.rondes : [];
+  return wanneerVoorWijze(rondes[rondeVoorDag(rondes, besteldag(b))] || null, b.levering);
 }
 
 // PDF (Uint8Array) naar base64 voor een bijlage, in stukken om grote bestanden aan te kunnen.
@@ -246,4 +247,34 @@ export async function verstuurPakket(env, eigenUrl, mails, sleutel) {
     const d = await res.json().catch(() => ({}));
     throw new Error(`Resend ${res.status}: ${d.message || d.name || 'onbekende fout'}`);
   }
+}
+
+// ---------- bestelling naar een andere leverronde ----------
+
+export function mailVerschoven(b, { bedrijf, levering }) {
+  const voornaam = String(b.naam).split(' ')[0];
+  const moment = momentVan(b, levering);
+  const afhalen = b.levering === 'afhalen';
+  const zin = moment
+    ? (afhalen
+      ? `Je kunt je bestelling ${esc(b.nummer)} op een nieuw moment afhalen: <strong>${esc(moment)}</strong>.`
+      : `We leveren je bestelling ${esc(b.nummer)} op een nieuw moment: <strong>${esc(moment)}</strong>.`)
+    : `Het ${afhalen ? 'afhaalmoment' : 'levermoment'} van je bestelling ${esc(b.nummer)} is veranderd. We nemen contact met je op om het af te spreken.`;
+  const zinTekst = zin.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&');
+  const contact = [bedrijf?.email, bedrijf?.telefoon].filter(Boolean).map(esc).join(' · ');
+  const html = omhulsel(`Nieuw ${afhalen ? 'afhaalmoment' : 'levermoment'}`, `
+    <p>Dag ${esc(voornaam)},</p>
+    <p>${zin}</p>
+    ${afhalen ? `<p><strong>Waar:</strong> ${esc(levering?.afhaal_adres)}</p>` : ''}
+    <p>Past het niet? Antwoord gewoon op deze mail${contact ? ` of contacteer ons via ${contact}` : ''}.</p>`,
+    esc(bedrijf?.handelsnaam || 'Dongo Worsten'));
+  const tekst = [`Dag ${voornaam},`, '', zinTekst, afhalen ? `Waar: ${levering?.afhaal_adres || ''}` : '', '', 'Past het niet? Antwoord gewoon op deze mail.', '', 'Dongo Worsten'].join('\n');
+  return { onderwerp: `Nieuw ${afhalen ? 'afhaalmoment' : 'levermoment'} voor je bestelling ${b.nummer}`, html, tekst };
+}
+
+export async function verstuurVerschoven(env, eigenUrl, b) {
+  if (!env.RESEND_API_KEY) { console.log('Geen RESEND_API_KEY: geen mail over de nieuwe ronde voor', b.nummer); return false; }
+  const inst = await leesInstellingen(env.DB, ['bedrijf', 'levering']);
+  await verstuur(env, eigenUrl, { naar: b.email, ...mailVerschoven(b, inst), antwoordAan: inst.bedrijf?.email, sleutel: `ronde-${b.id}-${b.ronde_dag}` });
+  return true;
 }

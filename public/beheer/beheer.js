@@ -1,7 +1,7 @@
 // Beheer van Dongo Worsten: producten, foto's, levering, teksten, onderneming en bestellingen.
 // Alle controles gebeuren ook op de server; wat hier gebeurt is gemak voor de gebruiker.
 
-import { dagBelgie, datumTekst, rondeVanaf } from '/js/rondes.js';
+import { dagBelgie, datumTekst, rondeVanaf, besteldag, rondeVoorDag } from '/js/rondes.js';
 
 const app = document.getElementById('app');
 let ALLERGENEN = [];
@@ -594,9 +594,13 @@ function rondeNaam(rondes, r) {
   const vanaf = rondeVanaf(rondes, r);
   return vanaf ? `Vanaf ${datumTekst(vanaf)}` : 'Alle bestellingen';
 }
+// De gekozen ronde van een bestelling, anders de ronde van haar besteldag.
 function rondeVan(rondes, b) {
-  const dag = dagBelgie(new Date(`${b.aangemaakt.replace(' ', 'T')}Z`));
-  return rondes.findIndex((r) => !r.tot || dag <= r.tot);
+  return rondeVoorDag(rondes, besteldag(b));
+}
+/** <select> met alle leverrondes; gekozen = index. */
+function rondeKeuze(naam, rondes, gekozen) {
+  return `<select id="v-${naam}" name="${naam}">${rondes.map((r, i) => `<option value="${i}" ${i === gekozen ? 'selected' : ''}>${esc(rondeNaam(rondes, r))}${i === rondeVoorDag(rondes, dagBelgie()) ? ' (nu)' : ''}</option>`).join('')}</select>`;
 }
 function totalenHtml(lijst) {
   const echt = lijst.filter((b) => b.mollie_status !== 'test');
@@ -650,15 +654,17 @@ async function totalenBlok(doel) {
 }
 
 async function toonBestellingen(status = 'betaald') {
-  const { bestellingen } = await api(`/api/beheer/bestellingen${status ? `?status=${status}` : ''}`);
+  const [{ bestellingen }, { instellingen }] = await Promise.all([api(`/api/beheer/bestellingen${status ? `?status=${status}` : ''}`), api('/api/beheer/instellingen')]);
+  const rondes = Array.isArray(instellingen.levering?.rondes) ? instellingen.levering.rondes : [];
+  const rondeCel = (b) => { const r = rondes[rondeVan(rondes, b)]; return r ? `<td>${esc(rondeNaam(rondes, r))}${b.ronde_dag ? ' <small class="zacht">(verschoven)</small>' : ''}</td>` : '<td>–</td>'; };
   app.innerHTML = `
     <div class="kop"><h1>Bestellingen</h1><a class="btn" href="#bestelling/nieuw">Bestelling toevoegen</a></div>
     <section class="totalen" id="totalen"><p class="laden">Totalen laden…</p></section>
     <h2>Lijst</h2>
     <div class="filters" data-status-filters>${Object.entries(STATUS_NAAM).map(([k, n]) => `<button type="button" data-status="${k}" aria-pressed="${k === status}">${n}</button>`).join('')}</div>
     ${bestellingen.length ? `<div class="tabel"><table>
-      <thead><tr><th>Nummer</th><th>Datum</th><th>Klant</th><th>Levering</th><th>Status</th><th class="getal">Totaal</th></tr></thead>
-      <tbody>${bestellingen.map((b) => `<tr><td><a href="#bestelling/${b.id}">${esc(b.nummer)}</a></td><td>${esc(b.aangemaakt.slice(0, 16))}</td><td>${esc(b.naam)}</td><td>${b.levering === 'afhalen' ? 'Afhalen' : esc(`${b.adres_postcode ?? ''} ${b.adres_gemeente ?? ''}`)}</td><td>${esc(STATUS_NAAM[b.status] || b.status)}${b.mollie_status === 'test' ? ' <span class="label uit">test</span>' : ''}${b.mollie_status === 'handmatig' ? ' <span class="label">handmatig</span>' : ''}</td><td class="getal">${euro(b.totaal_cent)}</td></tr>`).join('')}</tbody>
+      <thead><tr><th>Nummer</th><th>Datum</th><th>Klant</th><th>Levering</th>${rondes.length ? '<th>Ronde</th>' : ''}<th>Status</th><th class="getal">Totaal</th></tr></thead>
+      <tbody>${bestellingen.map((b) => `<tr><td><a href="#bestelling/${b.id}">${esc(b.nummer)}</a></td><td>${esc(b.aangemaakt.slice(0, 16))}</td><td>${esc(b.naam)}</td><td>${b.levering === 'afhalen' ? 'Afhalen' : esc(`${b.adres_postcode ?? ''} ${b.adres_gemeente ?? ''}`)}</td>${rondes.length ? rondeCel(b) : ''}<td>${esc(STATUS_NAAM[b.status] || b.status)}${b.mollie_status === 'test' ? ' <span class="label uit">test</span>' : ''}${b.mollie_status === 'handmatig' ? ' <span class="label">handmatig</span>' : ''}</td><td class="getal">${euro(b.totaal_cent)}</td></tr>`).join('')}</tbody>
     </table></div>`
     : `<div class="leeg"><strong>Geen bestellingen${status ? ` met status "${esc(STATUS_NAAM[status])}"` : ''}.</strong><span>Betaalde bestellingen verschijnen hier vanzelf.</span></div>`}`;
   app.querySelector('.filters[data-status-filters]').addEventListener('click', (e) => { const s = e.target.dataset.status; if (s !== undefined) toonBestellingen(s); });
@@ -670,6 +676,7 @@ async function toonNieuweBestelling() {
   const [{ producten: alle }, { instellingen }] = await Promise.all([api('/api/beheer/producten'), api('/api/beheer/instellingen')]);
   const producten = alle.filter((p) => p.zichtbaar);
   const lev = instellingen.levering || {};
+  const rondes = Array.isArray(lev.rondes) ? lev.rondes : [];
   const standaard = lev.leveren_aan || !lev.afhalen_aan ? 'leveren' : 'afhalen';
   app.innerHTML = `
     <a class="terug" href="#bestellingen">← Alle bestellingen</a>
@@ -691,6 +698,7 @@ async function toonNieuweBestelling() {
           <label class="schakel"><input type="radio" name="levering" value="afhalen" ${standaard === 'afhalen' ? 'checked' : ''}><span>Afhalen</span></label>
         </div>
         <span class="hulp">De postcodelijst, het minimumbedrag en of leveren/afhalen aan staat, gelden hier niet: jij beslist.</span>
+        ${rondes.length ? veld('ronde', 'Leverronde', rondeKeuze('ronde', rondes, Math.max(0, rondeVoorDag(rondes, dagBelgie()))), 'In welke ronde deze bestelling geleverd of afgehaald wordt.') : ''}
       </fieldset>
       <fieldset><legend>Klant</legend>
         ${veld('naam', 'Naam', tekstInvoer('naam', '', 'maxlength="100" autocomplete="off"'))}
@@ -751,6 +759,7 @@ async function toonNieuweBestelling() {
     try {
       const uit = await api('/api/beheer/bestellingen', { methode: 'POST', body: {
         regels: r, levering: levering(), mail: form.elements.mail.checked,
+        ...(form.elements.ronde ? { ronde: Number(form.elements.ronde.value) } : {}),
         klant: { naam: v('naam'), email: v('email'), telefoon: v('telefoon'), straat: v('straat'), postcode: v('postcode'), gemeente: v('gemeente'), opmerking: v('opmerking') },
       } });
       clearTimeout(wacht); teller++;
@@ -766,7 +775,10 @@ async function toonNieuweBestelling() {
 }
 
 async function toonBestelling(id) {
-  const { bestelling: b } = await api(`/api/beheer/bestellingen/${id}`);
+  const [{ bestelling: b }, { instellingen }] = await Promise.all([api(`/api/beheer/bestellingen/${id}`), api('/api/beheer/instellingen')]);
+  const rondes = Array.isArray(instellingen.levering?.rondes) ? instellingen.levering.rondes : [];
+  const rondeNu = rondeVan(rondes, b);
+  const verschuifbaar = rondes.length > 1 && ['betaald', 'klaargezet'].includes(b.status);
   const KNOP = { klaargezet: 'Klaargezet', geleverd: b.levering === 'afhalen' ? 'Afgehaald' : 'Geleverd', betaald: 'Terug naar "te verwerken"', geannuleerd: 'Annuleren' };
   app.innerHTML = `
     <a class="terug" href="#bestellingen">← Alle bestellingen</a>
@@ -790,6 +802,12 @@ async function toonBestelling(id) {
         </table></div>
       </fieldset>
     </div>
+    ${rondes.length ? `<fieldset style="margin-top:20px" id="ronde-blok"><legend>Leverronde</legend>
+      <p style="margin:0 0 10px"><strong>${esc(rondes[rondeNu] ? rondeNaam(rondes, rondes[rondeNu]) : 'Geen ronde')}</strong>${b.ronde_dag ? ' <small class="zacht">(verschoven)</small>' : ' <small class="zacht">(volgens de besteldag)</small>'}</p>
+      ${verschuifbaar ? `<div class="veld" data-veld="ronde"><span>Verschuiven naar</span>${rondeKeuze('ronde', rondes, rondeNu)}</div>
+        ${schakel('ronde_mail', false, 'Klant mailen met het nieuwe lever- of afhaalmoment')}
+        <div style="margin-top:10px"><button type="button" class="btn wit" id="verschuif">Verschuiven</button></div>` : ''}
+    </fieldset>` : ''}
     ${creditnotasHtml(b)}
     ${b.kan_aanpassen ? aanpassenHtml(b) : ''}
     <form id="formulier" novalidate style="margin-top:20px">
@@ -820,6 +838,17 @@ async function toonBestelling(id) {
       await api(`/api/beheer/bestellingen/${id}`, { methode: 'PATCH', body: { status: k.dataset.naar, notitie: form.notitie.value } });
       vuil = false; melding('Status aangepast'); toonBestelling(id);
     } catch (err) { melding(err.bericht, true); }
+  });
+  document.getElementById('verschuif')?.addEventListener('click', async (e) => {
+    const knop = e.currentTarget;
+    const naar = Number(document.getElementById('v-ronde').value);
+    if (naar === rondeNu) { melding('De bestelling staat al in die ronde.', true); return; }
+    knop.disabled = true;
+    try {
+      const r = await api(`/api/beheer/bestellingen/${id}`, { methode: 'PATCH', body: { ronde: naar, mailen: document.getElementById('v-ronde_mail').checked } });
+      melding(r.fout_mail || `Verschoven naar ${rondeNaam(rondes, rondes[naar])}${r.gemaild ? ', klant gemaild' : ''}.`, !!r.fout_mail);
+      toonBestelling(id);
+    } catch (err) { knop.disabled = false; melding(err.velden?.ronde || err.bericht, true); }
   });
   startCreditnotas(b, id);
   if (b.kan_aanpassen) startAanpassen(b, id);

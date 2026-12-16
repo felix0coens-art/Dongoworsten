@@ -3,7 +3,7 @@
 // - nieuws: alleen naar wie bij het bestellen nieuws niet weigerde (bestellingen.nieuws = 1) en zich niet afmeldde,
 //   met een afmeldlink in elke mail.
 // Elke klant krijgt een eigen mail (niemand ziet andere adressen). Verstuurd via Resend, in pakketten van 100.
-import { dagBelgie, rondeVanaf, datumTekst } from '../../public/js/rondes.js';
+import { rondeVanaf, datumTekst, besteldag, rondeVoorDag } from '../../public/js/rondes.js';
 import { Ongeldig } from './http.js';
 
 export const PER_PAKKET = 100;
@@ -12,10 +12,9 @@ export const WIE = ['leveren', 'afhalen', 'allebei'];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** In welke ronde (index) valt een bestelling, volgens de dag waarop ze geplaatst werd (Belgische tijd). -1 = geen. */
-export function rondeVan(rondes, aangemaakt) {
-  const dag = dagBelgie(new Date(`${String(aangemaakt).replace(' ', 'T')}Z`));
-  return rondes.findIndex((r) => !r.tot || dag <= r.tot);
+/** In welke ronde (index) valt een bestelling: de gekozen ronde, anders de besteldag (Belgische tijd). -1 = geen. */
+export function rondeVan(rondes, aangemaakt, rondeDag = null) {
+  return rondeVoorDag(rondes, besteldag({ aangemaakt, ronde_dag: rondeDag }));
 }
 
 export function rondeNaam(rondes, i) {
@@ -58,7 +57,7 @@ export function kiesOntvangers(bestellingen, rondes, { ronde, wie, soort }, afge
   for (const b of lijst) {
     if (!['betaald', 'klaargezet'].includes(b.status) || b.mollie_status === 'test') continue;
     if (wie !== 'allebei' && b.levering !== wie) continue;
-    if (rondes.length && ronde >= 0 && rondeVan(rondes, b.aangemaakt) !== ronde) continue;
+    if (rondes.length && ronde >= 0 && rondeVan(rondes, b.aangemaakt, b.ronde_dag) !== ronde) continue;
     const email = String(b.email).trim().toLowerCase();
     per.set(email, { email, naam: b.naam, voornaam: voornaam(b.naam), nieuws: !!b.nieuws });
   }

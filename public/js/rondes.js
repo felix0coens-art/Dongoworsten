@@ -58,3 +58,25 @@ export function wanneerVoorWijze(ronde, wijze) {
   if (!ronde) return '';
   return (wijze === 'afhalen' ? ronde.afhalen : ronde.leveren) || '';
 }
+
+/** De dag die bepaalt in welke ronde een bestelling valt: de gekozen ronde, anders de besteldag (Belgische tijd). */
+export function besteldag(b) {
+  if (b?.ronde_dag) return b.ronde_dag;
+  const d = new Date(`${String(b?.aangemaakt || '').replace(' ', 'T')}Z`);
+  return dagBelgie(Number.isNaN(d.getTime()) ? new Date() : d);
+}
+
+/** Index van de ronde waarin een dag valt (-1 = geen). */
+export function rondeVoorDag(rondes, dag) {
+  return (Array.isArray(rondes) ? rondes : []).findIndex((r) => !r.tot || dag <= r.tot);
+}
+
+/** Een dag die zeker in ronde i valt, om bij een bestelling op te slaan. null = die ronde bestaat niet. */
+export function dagVoorRonde(rondes, i, nu = new Date()) {
+  const r = Array.isArray(rondes) ? rondes[i] : null;
+  if (!r) return null;
+  if (r.tot) return r.tot;
+  const vanaf = rondeVanaf(rondes, r);
+  const vandaag = dagBelgie(nu);
+  return vanaf && vanaf > vandaag ? vanaf : vandaag;
+}

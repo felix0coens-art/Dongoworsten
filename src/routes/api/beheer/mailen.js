@@ -8,7 +8,7 @@ async function ontvangersVoor(env, keuze) {
   const { levering } = await leesInstellingen(env.DB, ['levering']);
   const rondes = Array.isArray(levering?.rondes) ? levering.rondes : [];
   const [{ results: bestellingen }, { results: af }] = await Promise.all([
-    env.DB.prepare(`SELECT email, naam, levering, status, mollie_status, aangemaakt, nieuws FROM bestellingen
+    env.DB.prepare(`SELECT email, naam, levering, status, mollie_status, aangemaakt, ronde_dag, nieuws FROM bestellingen
                     WHERE status IN ('betaald','klaargezet') AND COALESCE(mollie_status, '') != 'test'`).all(),
     env.DB.prepare('SELECT email FROM nieuwsadressen WHERE afgemeld_op IS NOT NULL').all(),
   ]);
