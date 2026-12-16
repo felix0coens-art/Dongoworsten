@@ -80,6 +80,7 @@ input[type="text"], input[type="email"], input[type="tel"], input[type="number"]
   font: inherit; color: var(--ink); width: 100%; border: 2px solid var(--ink); border-radius: 10px; padding: 9px 12px; background: var(--paper);
 }
 textarea { min-height: 90px; resize: vertical; }
+.veld select { font: inherit; color: var(--ink); width: 100%; max-width: 420px; border: 2px solid var(--ink); border-radius: 10px; padding: 9px 12px; background: var(--paper); }
 textarea.groot { min-height: 260px; }
 .rij2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; }
 .geld { position: relative; display: block; }
